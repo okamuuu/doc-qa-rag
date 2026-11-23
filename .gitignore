@@ -1,0 +1,20 @@
+# OS / editor
+.DS_Store
+.idea/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Go build output (Lambda bootstrap binaries and zips)
+backend/bin/
+*.zip
+
+# Node (infra/, frontend/)
+node_modules/
+dist/
+
+# CDK
+cdk.out/
+cdk.context.json
