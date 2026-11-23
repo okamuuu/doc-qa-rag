@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import * as path from "node:path";
 import { CfnOutput, DockerImage, Duration, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
 import * as apigwv2 from "aws-cdk-lib/aws-apigatewayv2";
@@ -10,6 +10,24 @@ import * as logs from "aws-cdk-lib/aws-logs";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import * as s3vectors from "aws-cdk-lib/aws-s3vectors";
 import type { Construct } from "constructs";
+
+// Cross-compiles a Go package into outputDir/bootstrap for the Lambda arm64 runtime,
+// using the Go toolchain on this machine.
+function buildGoLambda(moduleDir: string, pkg: string, outputDir: string): void {
+  const version = spawnSync("go", ["version"], { encoding: "utf8" });
+  if (version.error || version.status !== 0) {
+    throw new Error("Go is required to build the Lambda but was not found on PATH. Install Go (see backend/go.mod for the version).");
+  }
+
+  const build = spawnSync(
+    "go",
+    ["-C", moduleDir, "build", "-tags", "lambda.norpc", "-o", path.join(outputDir, "bootstrap"), pkg],
+    { stdio: "inherit", env: { ...process.env, GOOS: "linux", GOARCH: "arm64", CGO_ENABLED: "0" } },
+  );
+  if (build.error || build.status !== 0) {
+    throw new Error(`go build of ${pkg} failed (exit status ${build.status})`);
+  }
+}
 
 export class DocQaRagStack extends Stack {
   constructor(scope: Construct, id: string, props?: StackProps) {
@@ -136,16 +154,12 @@ export class DocQaRagStack extends Stack {
       handler: "bootstrap",
       code: lambda.Code.fromAsset(backendDir, {
         bundling: {
-          // Build with the local Go toolchain; Docker is only a fallback.
+          // Required by the API but never used: tryBundle always builds locally
+          // (or throws), so Docker is not needed.
           image: DockerImage.fromRegistry("golang:1.26"),
-          command: ["bash", "-c", "GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags lambda.norpc -o /asset-output/bootstrap ./cmd/chat"],
           local: {
             tryBundle(outputDir: string): boolean {
-              execFileSync(
-                "go",
-                ["-C", backendDir, "build", "-tags", "lambda.norpc", "-o", path.join(outputDir, "bootstrap"), "./cmd/chat"],
-                { stdio: "inherit", env: { ...process.env, GOOS: "linux", GOARCH: "arm64", CGO_ENABLED: "0" } },
-              );
+              buildGoLambda(backendDir, "./cmd/chat", outputDir);
               return true;
             },
           },

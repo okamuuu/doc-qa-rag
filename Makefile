@@ -33,7 +33,7 @@ check: fmt-check vet test ## CI と同じチェックをまとめて行う
 destroy: ## スタックを消し、残る Lambda のロググループも消す
 	npm --prefix infra run cdk -- destroy --force
 	aws logs describe-log-groups --region ap-northeast-1 \
-	  --log-group-name-prefix "/aws/lambda/DocQaRag" \
+	  --log-group-name-prefix "/aws/lambda/DocQaRag-CustomS3AutoDeleteObjects" \
 	  --query "logGroups[].logGroupName" --output text \
 	| tr '\t' '\n' \
 	| xargs -I {} aws logs delete-log-group --region ap-northeast-1 --log-group-name {}
