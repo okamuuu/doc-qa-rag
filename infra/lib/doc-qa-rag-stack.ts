@@ -1,11 +1,17 @@
-import { CfnOutput, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
+import { execFileSync } from "node:child_process";
+import * as path from "node:path";
+import { CfnOutput, DockerImage, Duration, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
+import * as apigwv2 from "aws-cdk-lib/aws-apigatewayv2";
+import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations";
 import * as bedrock from "aws-cdk-lib/aws-bedrock";
 import * as iam from "aws-cdk-lib/aws-iam";
+import * as lambda from "aws-cdk-lib/aws-lambda";
+import * as logs from "aws-cdk-lib/aws-logs";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import * as s3vectors from "aws-cdk-lib/aws-s3vectors";
 import type { Construct } from "constructs";
 
-export class DocQaStack extends Stack {
+export class DocQaRagStack extends Stack {
   constructor(scope: Construct, id: string, props?: StackProps) {
     super(scope, id, props);
 
@@ -112,6 +118,77 @@ export class DocQaStack extends Stack {
     });
     dataSource.applyRemovalPolicy(RemovalPolicy.DESTROY);
 
+    // Answer generation: Claude Haiku 4.5 through the Japan cross-Region inference profile,
+    // which routes requests to Tokyo or Osaka only.
+    const generationModelId = "anthropic.claude-haiku-4-5-20251001-v1:0";
+    const inferenceProfileArn = `arn:${this.partition}:bedrock:${this.region}:${this.account}:inference-profile/jp.${generationModelId}`;
+    const generationRegions = ["ap-northeast-1", "ap-northeast-3"];
+
+    const chatLogGroup = new logs.LogGroup(this, "ChatFunctionLogs", {
+      retention: logs.RetentionDays.ONE_WEEK,
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+
+    const backendDir = path.join(__dirname, "..", "..", "backend");
+    const chatFunction = new lambda.Function(this, "ChatFunction", {
+      runtime: lambda.Runtime.PROVIDED_AL2023,
+      architecture: lambda.Architecture.ARM_64,
+      handler: "bootstrap",
+      code: lambda.Code.fromAsset(backendDir, {
+        bundling: {
+          // Build with the local Go toolchain; Docker is only a fallback.
+          image: DockerImage.fromRegistry("golang:1.26"),
+          command: ["bash", "-c", "GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags lambda.norpc -o /asset-output/bootstrap ./cmd/chat"],
+          local: {
+            tryBundle(outputDir: string): boolean {
+              execFileSync(
+                "go",
+                ["-C", backendDir, "build", "-tags", "lambda.norpc", "-o", path.join(outputDir, "bootstrap"), "./cmd/chat"],
+                { stdio: "inherit", env: { ...process.env, GOOS: "linux", GOARCH: "arm64", CGO_ENABLED: "0" } },
+              );
+              return true;
+            },
+          },
+        },
+      }),
+      timeout: Duration.seconds(30),
+      memorySize: 256,
+      logGroup: chatLogGroup,
+      environment: {
+        KNOWLEDGE_BASE_ID: knowledgeBase.attrKnowledgeBaseId,
+        MODEL_ARN: inferenceProfileArn,
+      },
+    });
+
+    chatFunction.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ["bedrock:RetrieveAndGenerate", "bedrock:Retrieve"],
+        resources: [knowledgeBase.attrKnowledgeBaseArn],
+      }),
+    );
+    chatFunction.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ["bedrock:InvokeModel", "bedrock:GetInferenceProfile"],
+        resources: [
+          inferenceProfileArn,
+          ...generationRegions.map((r) => `arn:${this.partition}:bedrock:${r}::foundation-model/${generationModelId}`),
+        ],
+      }),
+    );
+
+    const api = new apigwv2.HttpApi(this, "ChatApi", {
+      createDefaultStage: true,
+    });
+    api.addRoutes({
+      path: "/chat",
+      methods: [apigwv2.HttpMethod.POST],
+      integration: new HttpLambdaIntegration("ChatIntegration", chatFunction),
+    });
+    // The API has no auth, so keep a low request rate to cap model costs.
+    const defaultStage = api.defaultStage?.node.defaultChild as apigwv2.CfnStage;
+    defaultStage.defaultRouteSettings = { throttlingRateLimit: 1, throttlingBurstLimit: 5 };
+
+    new CfnOutput(this, "ChatUrl", { value: `${api.apiEndpoint}/chat` });
     new CfnOutput(this, "KnowledgeBaseId", { value: knowledgeBase.attrKnowledgeBaseId });
     new CfnOutput(this, "DataSourceId", { value: dataSource.attrDataSourceId });
     new CfnOutput(this, "DocsBucketName", { value: docsBucket.bucketName });
