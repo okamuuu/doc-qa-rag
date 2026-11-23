@@ -1,4 +1,4 @@
-.PHONY: help fmt fmt-check vet test check
+.PHONY: help fmt fmt-check vet test check destroy
 
 # go vet and go test fail when backend/ has no packages yet, so skip them until it does
 HAS_GO_PACKAGES := $(shell go -C backend list ./... 2>/dev/null)
@@ -27,3 +27,13 @@ else
 endif
 
 check: fmt-check vet test ## CI と同じチェックをまとめて行う
+
+# The Lambda that CDK creates for autoDeleteObjects makes its own log group at run time,
+# outside the stack, so cdk destroy leaves it behind. Delete it here too.
+destroy: ## スタックを消し、残る Lambda のロググループも消す
+	npm --prefix infra run cdk -- destroy --force
+	aws logs describe-log-groups --region ap-northeast-1 \
+	  --log-group-name-prefix "/aws/lambda/DocQaRag" \
+	  --query "logGroups[].logGroupName" --output text \
+	| tr '\t' '\n' \
+	| xargs -I {} aws logs delete-log-group --region ap-northeast-1 --log-group-name {}
