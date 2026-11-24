@@ -18,6 +18,7 @@
 | `backend/` | Go のコード（Lambda）。Go のモジュールはここだけ |
 | `infra/` | AWS CDK（TypeScript） |
 | `frontend/` | React（Vite） |
+| `experiments/` | RAG の設定を変えたときの、質問のセットと結果の記録 |
 
 新しいファイルは、この決まりのとおりに置く。外れる必要があるときは、作る前に理由を言って確かめる。
 

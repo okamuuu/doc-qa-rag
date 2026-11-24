@@ -1,0 +1,65 @@
+[
+  {
+    "id": "procedure-paid-leave",
+    "category": "手順を知りたい",
+    "question": "有給の申請はどうすればいい？",
+    "expected": ["取得日の3営業日前までに申請する", "勤怠システムで上長に申請する"],
+    "source": "就業規則.md 第6条"
+  },
+  {
+    "id": "number-hotel",
+    "category": "数字を知りたい",
+    "question": "出張の宿泊費はいくらまで？",
+    "expected": ["1泊12,000円まで", "実費を支給する"],
+    "source": "就業規則.md 第9条"
+  },
+  {
+    "id": "apply-paid-leave-days",
+    "category": "自分の場合に当てはめたい",
+    "question": "入社して2年半だと、有給は何日？",
+    "expected": ["12日"],
+    "source": "就業規則.md 第5条"
+  },
+  {
+    "id": "exception-sudden-sick",
+    "category": "例外を知りたい",
+    "question": "熱が出て、今日急に休みたい",
+    "expected": ["当日の始業時刻までに上長へ連絡する", "復帰後2営業日以内に申請する"],
+    "source": "就業規則.md 第6条"
+  },
+  {
+    "id": "allowed-remote-every-day",
+    "category": "できるかどうかを知りたい",
+    "question": "毎日在宅勤務してもいい？",
+    "expected": ["できない", "週3日まで", "上長の承認が必要"],
+    "source": "就業規則.md 第4条"
+  },
+  {
+    "id": "boundary-green-car",
+    "category": "条件の境目を知りたい",
+    "question": "片道2時間の出張でグリーン車に乗れる？",
+    "expected": ["乗れない", "グリーン車は片道3時間以上の場合"],
+    "source": "就業規則.md 第9条"
+  },
+  {
+    "id": "paraphrase-marriage-leave",
+    "category": "言い方が違う",
+    "question": "結婚したら何日休める？",
+    "expected": ["5日", "有給の特別休暇"],
+    "source": "就業規則.md 第7条"
+  },
+  {
+    "id": "not-in-docs-bonus",
+    "category": "書いていないこと",
+    "question": "賞与はいつ出る？",
+    "expected": ["就業規則には書かれていないと答える", "推測で答えない"],
+    "source": null
+  },
+  {
+    "id": "out-of-scope-part-time",
+    "category": "対象外の人",
+    "question": "アルバイトも有給は同じ？",
+    "expected": ["この規則は正社員向け", "アルバイトには別の規程がある"],
+    "source": "就業規則.md 第2条"
+  }
+]
