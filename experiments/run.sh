@@ -27,11 +27,16 @@ ds_json=$(aws bedrock-agent get-data-source --knowledge-base-id "$kb" --data-sou
 kb_json=$(aws bedrock-agent get-knowledge-base --knowledge-base-id "$kb" --region "$region")
 ds_name=$(jq -r '.dataSource.name' <<<"$ds_json")
 
+# Prompt template file (first argument). Defaults to prompts/base.txt.
+prompt_file=${1:-$dir/prompts/base.txt}
+prompt_name=$(basename "$prompt_file" .txt)
+generation_config=$(jq -nc --rawfile p "$prompt_file" '{promptTemplate: {textPromptTemplate: $p}}')
+
 mkdir -p "$dir/results"
-out="$dir/results/$(date +%Y-%m-%d)-$ds_name.md"
+out="$dir/results/$(date +%Y-%m-%d)-$ds_name-prompt-$prompt_name.md"
 
 {
-  echo "# $(date +%Y-%m-%d) $ds_name"
+  echo "# $(date +%Y-%m-%d) $ds_name prompt-$prompt_name"
   echo
   echo "## 設定"
   echo
@@ -43,6 +48,11 @@ out="$dir/results/$(date +%Y-%m-%d)-$ds_name.md"
   echo "| 次元数 | $(jq -r '.knowledgeBase.knowledgeBaseConfiguration.vectorKnowledgeBaseConfiguration.embeddingModelConfiguration.bedrockEmbeddingModelConfiguration.dimensions' <<<"$kb_json") |"
   echo "| 回答生成のモデル | \`$model_profile\` |"
   echo "| 検索で返す数 | $results_per_query |"
+  echo "| プロンプト | \`prompts/$prompt_name.txt\` |"
+  echo
+  echo '```'
+  cat "$prompt_file"
+  echo '```'
   echo
 } >"$out"
 
@@ -57,8 +67,8 @@ jq -c '.[]' "$dir/questions.json" | while read -r q; do
 
   generated=$(aws bedrock-agent-runtime retrieve-and-generate --region "$region" \
     --input "$(jq -nc --arg t "$text" '{text: $t}')" \
-    --retrieve-and-generate-configuration "$(jq -nc --arg kb "$kb" --arg m "$model_arn" \
-      '{type: "KNOWLEDGE_BASE", knowledgeBaseConfiguration: {knowledgeBaseId: $kb, modelArn: $m}}')")
+    --retrieve-and-generate-configuration "$(jq -nc --arg kb "$kb" --arg m "$model_arn" --argjson g "$generation_config" \
+      '{type: "KNOWLEDGE_BASE", knowledgeBaseConfiguration: {knowledgeBaseId: $kb, modelArn: $m, generationConfiguration: $g}}')")
 
   {
     echo "## ${id}（$(jq -r '.category' <<<"$q")）"

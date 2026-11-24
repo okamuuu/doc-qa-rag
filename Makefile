@@ -34,8 +34,8 @@ upload: ## infra/sample-docs の中身を文書のバケットにそろえる（
 sync: ## 文書のバケットを Knowledge Base に取り込み、終わるまで待つ
 	npm --prefix infra run sync
 
-experiment: ## experiments/questions.json の質問を全部試し、結果を experiments/results に書く
-	experiments/run.sh
+experiment: ## experiments/questions.json の質問を全部試し、結果を experiments/results に書く（PROMPT_FILE=ファイル でプロンプトを変える。既定は experiments/prompts/base.txt）
+	experiments/run.sh $(PROMPT_FILE)
 
 # The Lambda that CDK creates for autoDeleteObjects makes its own log group at run time,
 # outside the stack, so cdk destroy leaves it behind. Delete it here too.
