@@ -1,4 +1,4 @@
-.PHONY: help fmt fmt-check vet test check destroy
+.PHONY: help fmt fmt-check vet test check upload destroy
 
 # go vet and go test fail when backend/ has no packages yet, so skip them until it does
 HAS_GO_PACKAGES := $(shell go -C backend list ./... 2>/dev/null)
@@ -27,6 +27,9 @@ else
 endif
 
 check: fmt-check vet test ## CI と同じチェックをまとめて行う
+
+upload: ## infra/sample-docs の中身を文書のバケットにそろえる（消したファイルはバケットからも消す）
+	npm --prefix infra run upload
 
 # The Lambda that CDK creates for autoDeleteObjects makes its own log group at run time,
 # outside the stack, so cdk destroy leaves it behind. Delete it here too.

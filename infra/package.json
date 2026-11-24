@@ -6,7 +6,8 @@
     "build": "tsc",
     "watch": "tsc -w",
     "test": "jest",
-    "cdk": "cdk"
+    "cdk": "cdk",
+    "upload": "bucket=$(aws cloudformation describe-stacks --stack-name DocQaRag --region ap-northeast-1 --query \"Stacks[0].Outputs[?OutputKey=='DocsBucketName'].OutputValue\" --output text) && test -n \"$bucket\" && aws s3 sync sample-docs \"s3://$bucket\" --delete --region ap-northeast-1"
   },
   "devDependencies": {
     "@swc/core": "^1.15.0",
