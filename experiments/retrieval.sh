@@ -60,7 +60,8 @@ jq -c '.[] | select(.source != null)' "$dir/questions.json" | while read -r q; d
        top: $r[0:3]}' >>"$rows"
 done
 
-out="$dir/results/$(date +%Y-%m-%d)-$ds_name-retrieval.md"
+# LABEL (optional): see run.sh.
+out="$dir/results/$(date +%Y-%m-%d)-$ds_name${LABEL:+-$LABEL}-retrieval.md"
 mkdir -p "$dir/results"
 
 jq -rs --arg ds "$ds_name" --arg date "$(date +%Y-%m-%d)" --argjson chunks "$chunk_count" --argjson depth "$depth" '

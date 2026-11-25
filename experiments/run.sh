@@ -33,7 +33,9 @@ prompt_name=$(basename "$prompt_file" .txt)
 generation_config=$(jq -nc --rawfile p "$prompt_file" '{promptTemplate: {textPromptTemplate: $p}}')
 
 mkdir -p "$dir/results"
-out="$dir/results/$(date +%Y-%m-%d)-$ds_name-prompt-$prompt_name.md"
+# LABEL (optional) names a variant that the data source name does not show, such as a change
+# in how documents are split. It is added to the file name so results are not overwritten.
+out="$dir/results/$(date +%Y-%m-%d)-$ds_name${LABEL:+-$LABEL}-prompt-$prompt_name.md"
 
 {
   echo "# $(date +%Y-%m-%d) $ds_name prompt-$prompt_name"
