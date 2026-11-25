@@ -6,3 +6,6 @@ node_modules
 # CDK asset staging directory
 .cdk.staging
 cdk.out
+
+# Documents split into one file per article by scripts/split-articles.sh
+build

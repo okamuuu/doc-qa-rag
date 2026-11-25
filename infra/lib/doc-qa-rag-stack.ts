@@ -124,14 +124,13 @@ export class DocQaRagStack extends Stack {
     });
     knowledgeBase.applyRemovalPolicy(RemovalPolicy.DESTROY);
 
-    // Chunking settings. The Bedrock default is FIXED_SIZE with 300 tokens and 20% overlap;
-    // they are written out here so they are visible and easy to change.
-    const chunking = { maxTokens: 300, overlapPercentage: 20 };
-
+    // Chunking: none. scripts/split-articles.sh splits each document into one file per article
+    // before upload, so one file becomes one chunk. (The previous setting was the Bedrock
+    // default, FIXED_SIZE with 300 tokens and 20% overlap.)
     const dataSource = new bedrock.CfnDataSource(this, "DocsDataSource", {
       // Changing the chunking replaces the data source, and the new one is created before the
       // old one is deleted, so the name must change with the settings to avoid a name clash.
-      name: `docs-fixed-${chunking.maxTokens}-${chunking.overlapPercentage}`,
+      name: "docs-article",
       knowledgeBaseId: knowledgeBase.attrKnowledgeBaseId,
       dataSourceConfiguration: {
         type: "S3",
@@ -140,10 +139,7 @@ export class DocQaRagStack extends Stack {
       // Remove vectors from the index when the data source is deleted.
       dataDeletionPolicy: "DELETE",
       vectorIngestionConfiguration: {
-        chunkingConfiguration: {
-          chunkingStrategy: "FIXED_SIZE",
-          fixedSizeChunkingConfiguration: chunking,
-        },
+        chunkingConfiguration: { chunkingStrategy: "NONE" },
       },
     });
     dataSource.applyRemovalPolicy(RemovalPolicy.DESTROY);
