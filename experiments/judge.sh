@@ -4,10 +4,22 @@
 #
 # The judge sees the original documents (infra/sample-docs), not the retrieved chunks, so the
 # verdict does not depend on how documents are chunked or what was retrieved.
+#
+# JUDGE picks who judges:
+#   bedrock (default)  Converse on Amazon Bedrock, temperature 0
+#   claude             Claude Code (`claude -p`), run from an empty temporary directory with
+#                      --safe-mode, its own system prompt and no tools, so it sees only the
+#                      rules, the documents and the line being judged (no project files,
+#                      CLAUDE.md or memory). Claude Code cannot set the temperature.
 set -euo pipefail
 
 region=ap-northeast-1
-judge_model=${JUDGE_MODEL:-jp.anthropic.claude-sonnet-4-6}
+judge=${JUDGE:-bedrock}
+case "$judge" in
+  bedrock) judge_model=${JUDGE_MODEL:-jp.anthropic.claude-sonnet-4-6} ;;
+  claude) judge_model=${JUDGE_MODEL:-sonnet} ;;
+  *) echo "JUDGE must be bedrock or claude, not $judge" >&2; exit 1 ;;
+esac
 dir=$(cd "$(dirname "$0")" && pwd)
 docs="$dir/../infra/sample-docs"
 
@@ -41,6 +53,28 @@ pass か fail かは、あなたは書かない。次の 2 つを書けば、決
 
 system=$(jq -nc --arg c "$corpus" --arg r "$rules" \
   '[{text: ("規程の原文：\n\n" + $c)}, {cachePoint: {type: "default"}}, {text: $r}]')
+system_text=$(jq -r 'map(.text // empty) | join("\n\n")' <<<"$system")
+
+if [ "$judge" = claude ]; then
+  work=$(mktemp -d)
+  trap 'rmdir "$work"' EXIT
+fi
+
+# Print {model, text} for one user message: the model that ran and the judge's reply text.
+ask() {
+  if [ "$judge" = claude ]; then
+    (cd "$work" && claude -p --safe-mode --model "$judge_model" --tools "" --strict-mcp-config \
+      --no-session-persistence --system-prompt "$system_text" --output-format json "$1") |
+      jq -c '{model: (.modelUsage // {} | keys | join(",")), text: .result}'
+  else
+    aws bedrock-runtime converse --region "$region" --model-id "$judge_model" \
+      --system "$system" \
+      --messages "$(jq -nc --arg t "$1" '[{role: "user", content: [{text: $t}]}]')" \
+      --inference-config '{"temperature":0,"maxTokens":1024}' \
+      --query 'output.message.content[0].text' --output text |
+      jq -Rsc --arg m "$judge_model" '{model: $m, text: .}'
+  fi
+}
 
 while read -r line; do
   echo "judging $(jq -r '"\(.id) (run \(.run // 1))"' <<<"$line")" >&2
@@ -50,22 +84,20 @@ while read -r line; do
     "根拠の条：\(.source // "（文書にない）")\n\n答え：\n\(.answer)"' <<<"$line")
   # Ask again once when the reply is not a judge object (the model sometimes writes broken JSON).
   for attempt in 1 2; do
-    raw=$(aws bedrock-runtime converse --region "$region" --model-id "$judge_model" \
-      --system "$system" \
-      --messages "$(jq -nc --arg t "$user" '[{role: "user", content: [{text: $t}]}]')" \
-      --inference-config '{"temperature":0,"maxTokens":1024}' \
-      --query 'output.message.content[0].text' --output text)
+    reply=$(ask "$user")
+    used_model=$(jq -r '.model' <<<"$reply")
+    raw=$(jq -r '.text' <<<"$reply")
     # Take the text from the first "{" to the last "}" (the judge sometimes adds words or a
     # code fence), and keep the line even when that is not one JSON object, marked as an error.
     body=${raw#*\{}
     body="{${body%\}*}}"
     # The verdict is computed here, not by the model: pass when every required point is present
     # and nothing wrong was found. This keeps the verdict consistent with the reasons.
-    judge=$(jq -cs 'if length == 1 and (.[0] | type) == "object" and (.[0].required | type) == "array"
+    verdict=$(jq -cs 'if length == 1 and (.[0] | type) == "object" and (.[0].required | type) == "array"
         then .[0] | .verdict = (if (.required | length > 0 and all(.present == true)) and ((.wrong // []) | length == 0)
           then "pass" else "fail" end)
         else error("not a judge object") end' <<<"$body" 2>/dev/null) && break
-    judge=$(jq -nc --arg raw "$raw" '{verdict: "error", reason: "judge did not return JSON", raw: $raw}')
+    verdict=$(jq -nc --arg raw "$raw" '{verdict: "error", reason: "judge did not return JSON", raw: $raw}')
   done
-  jq -c --argjson j "$judge" --arg m "$judge_model" '. + {judge: ($j + {model: $m})}' <<<"$line"
+  jq -c --argjson j "$verdict" --arg m "$used_model" '. + {judge: ($j + {model: $m})}' <<<"$line"
 done <"$1"
