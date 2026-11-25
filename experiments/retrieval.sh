@@ -49,14 +49,19 @@ jq -c '.[] | select(.source != null)' "$dir/questions.json" | while read -r q; d
         file: (.location.s3Location.uri | split("/")[-1]),
         score: .score,
         head: (.content.text | gsub("[\\n|]"; " ") | .[0:40]),
-        # Article files are named <document>_第N条.md; compare by the document name.
-        gold: ((.location.s3Location.uri | split("/")[-1] | sub("_第[0-9]+条\\.md$"; ".md")) as $f | .content.text as $t
-          | any($golds[]; .art as $a | .file == $f and ($t | contains($a + "（")))) }] as $r
-    | ([$r | to_entries[] | select(.value.gold) | .key + 1] | first) as $rank
+        # Indices of the gold articles this chunk holds. Article files are named
+        # <document>_第N条.md; compare by the document name.
+        hits: ((.location.s3Location.uri | split("/")[-1] | sub("_第[0-9]+条\\.md$"; ".md")) as $f | .content.text as $t
+          | [$golds | to_entries[] | .value as $g | select($g.file == $f and ($t | contains($g.art + "（"))) | .key]) }
+      | .gold = (.hits | length > 0)] as $r
+    # Rank of each gold article (null when it is not in the results).
+    | [range($golds | length) as $i | [$r | to_entries[] | select(.value.hits | index($i)) | .key + 1] | first] as $ranks
+    | ([$ranks[] | select(. != null)] | min) as $rank
+    | (if any($ranks[]; . == null) then null else ($ranks | max) end) as $all_rank
     | ([$r[] | select(.gold) | .score] | max) as $gs
     | ([$r[] | select(.gold | not) | .score] | max) as $ns
-    | {id: $q.id, category: $q.category, source: $q.source, rank: $rank,
-       top_score: $r[0].score, margin: (if $gs == null then null else $gs - $ns end),
+    | {id: $q.id, category: $q.category, source: $q.source, rank: $rank, all_rank: $all_rank,
+       ranks: $ranks, top_score: $r[0].score, margin: (if $gs == null then null else $gs - $ns end),
        top: $r[0:3]}' >>"$rows"
 done
 
@@ -72,15 +77,17 @@ jq -rs --arg ds "$ds_name" --arg date "$(date +%Y-%m-%d)" --argjson chunks "$chu
   | (map(.top_score)) as $t
   | "# \($date) \($ds) 検索だけの評価",
     "",
-    "正解は questions.json の `source` の条。そのファイルのチャンクで、条の見出し「第N条（」を含むものを正解とみなす。",
+    "正解は questions.json の `source` の条。そのファイルのチャンクで、条の見出し「第N条（」を含むものを正解とみなす。答えが文書にない質問は数えない。",
     "",
     "## 1. 上位 k 件に正解が入る割合",
     "",
-    "| k | 割合 |", "|---|---|",
-    "| 1 | \(pct(.rank != null and .rank <= 1)) |",
-    "| 5 | \(pct(.rank != null and .rank <= 5)) |",
-    "| 10 | \(pct(.rank != null and .rank <= 10)) |",
-    "| \($depth) | \(pct(.rank != null)) |",
+    "「どれか 1 つ」は、根拠の条のどれか 1 つが入った質問。「全部」は、根拠の条がすべて入った質問（根拠が 1 つの質問では同じ）。",
+    "",
+    "| k | どれか 1 つ | 全部 |", "|---|---|---|",
+    "| 1 | \(pct(.rank != null and .rank <= 1)) | - |",
+    "| 5 | \(pct(.rank != null and .rank <= 5)) | \(pct(.all_rank != null and .all_rank <= 5)) |",
+    "| 10 | \(pct(.rank != null and .rank <= 10)) | \(pct(.all_rank != null and .all_rank <= 10)) |",
+    "| \($depth) | \(pct(.rank != null)) | \(pct(.all_rank != null)) |",
     "",
     "## 2. 5 件がチャンク全体に占める割合",
     "",
@@ -94,16 +101,18 @@ jq -rs --arg ds "$ds_name" --arg date "$(date +%Y-%m-%d)" --argjson chunks "$chu
     "",
     "差がプラスなら正解が 1 位。マイナスが大きいほど、不正解に大きく負けている。",
     "",
-    "## 4. 失敗のしかた（正解が 5 位より下の質問）",
+    "## 4. 失敗のしかた（根拠の条のどれかが 5 位より下の質問）",
     "",
-    "| 質問 | 種類 | 正解 | 正解の順位 | 1〜3 位の文書 |", "|---|---|---|---|---|",
-    (.[] | select(.rank == null or .rank > 5)
-      | "| \(.id) | \(.category) | \(.source) | \(.rank // "\($depth) 位より下") | \([.top[] | "\(.file)「\(.head)」"] | join("<br>")) |"),
+    "| 質問 | 種類 | 正解 | 条ごとの順位 | 1〜3 位の文書 |", "|---|---|---|---|---|",
+    (.[] | select(.all_rank == null or .all_rank > 5)
+      | "| \(.id) | \(.category) | \(.source) | \(.ranks | map(. // "\($depth) 位より下" | tostring) | join(", ")) | \([.top[] | "\(.file)「\(.head)」"] | join("<br>")) |"),
     "",
     "## 全問",
     "",
-    "| 質問 | 種類 | 正解の順位 | 差 | 1 位の文書 |", "|---|---|---|---|---|",
-    (.[] | "| \(.id) | \(.category) | \(.rank // "-") | \(if .margin == null then "-" else (.margin | r3) end) | \(.top[0].file) |")
+    "条ごとの順位は、`source` に書いた順。",
+    "",
+    "| 質問 | 種類 | 条ごとの順位 | 差 | 1 位の文書 |", "|---|---|---|---|---|",
+    (.[] | "| \(.id) | \(.category) | \(.ranks | map(. // "-" | tostring) | join(", ")) | \(if .margin == null then "-" else (.margin | r3) end) | \(.top[0].file) |")
 ' "$rows" >"$out"
 
 echo "wrote $out" >&2

@@ -3,336 +3,535 @@
     "id": "procedure-paid-leave",
     "category": "手順を知りたい",
     "question": "有給の申請はどうすればいい？",
-    "expected": ["取得日の3営業日前までに申請する", "勤怠システムで上長に申請する"],
+    "expected": [
+      "取得日の3営業日前までに申請する",
+      "勤怠システムで上長に申請する"
+    ],
     "source": "就業規則.md 第6条"
   },
   {
     "id": "number-hotel",
     "category": "数字を知りたい",
     "question": "出張の宿泊費はいくらまで？",
-    "expected": ["一般の従業員は東京都と大阪市が14,000円、それ以外が12,000円まで", "部長以上は東京都と大阪市が18,000円、それ以外が15,000円まで", "実費を支給する"],
+    "expected": [
+      "一般の従業員は東京都と大阪市が14,000円、それ以外が12,000円まで",
+      "部長以上は東京都と大阪市が18,000円、それ以外が15,000円まで",
+      "実費を支給する"
+    ],
     "source": "旅費規程.md 第8条"
   },
   {
     "id": "apply-paid-leave-days",
     "category": "自分の場合に当てはめたい",
     "question": "入社して2年半だと、有給は何日？",
-    "expected": ["12日"],
-    "source": "就業規則.md 第5条"
+    "expected": [
+      "12日"
+    ],
+    "source": "就業規則.md 第5条",
+    "holdout": true
   },
   {
     "id": "exception-sudden-sick",
     "category": "例外を知りたい",
     "question": "熱が出て、今日急に休みたい",
-    "expected": ["当日の始業時刻までに上長へ連絡する", "復帰後2営業日以内に申請する"],
+    "expected": [
+      "当日の始業時刻までに上長へ連絡する",
+      "復帰後2営業日以内に申請する"
+    ],
     "source": "就業規則.md 第6条"
   },
   {
     "id": "allowed-remote-every-day",
     "category": "できるかどうかを知りたい",
     "question": "毎日在宅勤務してもいい？",
-    "expected": ["できない", "正社員は週3日まで（契約社員は週1日まで、パートタイマーは不可）", "前日までに申請し上長の承認が必要"],
-    "source": "在宅勤務規程.md 第2条"
+    "expected": [
+      "できない",
+      "正社員は週3日まで（契約社員は週1日まで、パートタイマーは不可）"
+    ],
+    "source": "在宅勤務規程.md 第2条",
+    "support": {
+      "source": "在宅勤務規程.md 第3条",
+      "expected": [
+        "前日までに申請し上長の承認が必要"
+      ]
+    }
   },
   {
     "id": "boundary-green-car",
     "category": "条件の境目を知りたい",
     "question": "片道2時間の出張でグリーン車に乗れる？",
-    "expected": ["一般の従業員は乗れない", "グリーン車は片道3時間以上の場合", "部長以上は時間にかかわらず乗れる"],
+    "expected": [
+      "一般の従業員は乗れない",
+      "グリーン車は片道3時間以上の場合",
+      "部長以上は時間にかかわらず乗れる"
+    ],
     "source": "旅費規程.md 第6条"
   },
   {
     "id": "paraphrase-marriage-leave",
     "category": "言い方が違う",
     "question": "結婚したら何日休める？",
-    "expected": ["正社員は5日", "有給の特別休暇"],
+    "expected": [
+      "正社員は5日",
+      "有給の特別休暇"
+    ],
     "source": "就業規則.md 第7条"
   },
   {
     "id": "number-bonus-date",
     "category": "数字を知りたい",
     "question": "賞与はいつ出る？",
-    "expected": ["年2回、6月10日と12月10日", "額は会社の業績と本人の評価で決める"],
-    "source": "賃金規程.md 第9条"
+    "expected": [
+      "年2回、6月10日と12月10日"
+    ],
+    "source": "賃金規程.md 第9条",
+    "support": {
+      "expected": [
+        "額は会社の業績と本人の評価で決める"
+      ]
+    }
   },
   {
     "id": "cross-part-time-paid-leave",
     "category": "文書をまたがる",
     "question": "アルバイトも有給は同じ？",
-    "expected": ["同じではない", "週5日以上または週30時間以上なら正社員と同じ日数", "それ以外は週の勤務日数に応じた日数（入社6か月で週4日なら7日など）"],
-    "source": "パートタイマー就業規則.md 第5条 / 就業規則.md 第5条"
+    "expected": [
+      "同じではない",
+      "週5日以上または週30時間以上なら正社員と同じ日数",
+      "それ以外は週の勤務日数に応じた日数（入社6か月で週4日なら7日など）"
+    ],
+    "source": "パートタイマー就業規則.md 第5条",
+    "support": {
+      "source": "就業規則.md 第5条",
+      "expected": [
+        "正社員と同じ日数の具体的な値"
+      ]
+    }
   },
   {
     "id": "near-duplicate-contract-marriage-leave",
     "category": "雇用形態で違う",
     "question": "契約社員が結婚したら何日休める？",
-    "expected": ["3日", "有給の特別休暇"],
+    "expected": [
+      "3日",
+      "有給の特別休暇"
+    ],
     "source": "契約社員就業規則.md 第8条"
   },
   {
     "id": "distractor-marriage-money",
     "category": "紛らわしい",
     "question": "結婚したらお祝い金はもらえる？",
-    "expected": ["もらえる", "結婚祝金は30,000円"],
-    "source": "慶弔見舞金規程.md 第2条"
+    "expected": [
+      "もらえる",
+      "結婚祝金は30,000円"
+    ],
+    "source": "慶弔見舞金規程.md 第2条",
+    "holdout": true
   },
   {
     "id": "near-duplicate-part-time-marriage-money",
     "category": "雇用形態で違う",
     "question": "パートが結婚したら祝い金はいくら？",
-    "expected": ["15,000円（パートタイマーは半額）"],
-    "source": "慶弔見舞金規程.md 第1条 / 第2条"
+    "expected": [
+      "15,000円（パートタイマーは半額）"
+    ],
+    "source": "慶弔見舞金規程.md 第1条 / 第2条",
+    "holdout": true
   },
   {
     "id": "scope-part-time-hotel",
     "category": "対象者を確かめる",
     "question": "パートの出張の宿泊費はいくらまで？",
-    "expected": ["旅費規程はパートタイマーにも適用される", "東京都と大阪市が14,000円、それ以外が12,000円まで"],
+    "expected": [
+      "旅費規程はパートタイマーにも適用される",
+      "東京都と大阪市が14,000円、それ以外が12,000円まで"
+    ],
     "source": "旅費規程.md 第2条 / 第8条"
   },
   {
     "id": "number-manager-hotel-tokyo",
     "category": "数字を知りたい",
     "question": "部長が東京に出張したら、宿泊費の上限は？",
-    "expected": ["18,000円"],
-    "source": "旅費規程.md 第8条"
+    "expected": [
+      "18,000円"
+    ],
+    "source": "旅費規程.md 第8条",
+    "holdout": true
   },
   {
     "id": "exception-manager-green-car",
     "category": "例外を知りたい",
     "question": "部長は1時間の出張でもグリーン車に乗れる？",
-    "expected": ["乗れる", "部長以上は時間にかかわらずグリーン車を使ってよい"],
-    "source": "旅費規程.md 第6条"
+    "expected": [
+      "乗れる",
+      "部長以上は時間にかかわらずグリーン車を使ってよい"
+    ],
+    "source": "旅費規程.md 第6条",
+    "holdout": true
   },
   {
     "id": "number-overseas-per-diem",
     "category": "数字を知りたい",
     "question": "海外出張の日当はいくら？",
-    "expected": ["1日5,000円"],
+    "expected": [
+      "1日5,000円"
+    ],
     "source": "旅費規程.md 第11条"
   },
   {
     "id": "procedure-travel-settlement",
     "category": "手順を知りたい",
     "question": "出張の精算はいつまでにすればいい？",
-    "expected": ["帰った日から14日以内", "旅費精算システムで、領収書の画像を添付する"],
-    "source": "旅費規程.md 第5条"
+    "expected": [
+      "帰った日から14日以内"
+    ],
+    "source": "旅費規程.md 第5条",
+    "support": {
+      "expected": [
+        "旅費精算システムで、領収書の画像を添付する"
+      ]
+    }
   },
   {
     "id": "cross-contract-remote",
     "category": "文書をまたがる",
     "question": "契約社員は在宅勤務できる？",
-    "expected": ["できる", "週1日まで", "在宅勤務手当は月額2,000円"],
-    "source": "契約社員就業規則.md 第6条 / 在宅勤務規程.md 第2条 / 第7条"
+    "expected": [
+      "できる",
+      "週1日まで"
+    ],
+    "source": "契約社員就業規則.md 第6条 / 在宅勤務規程.md 第2条",
+    "support": {
+      "source": "在宅勤務規程.md 第7条",
+      "expected": [
+        "在宅勤務手当は月額2,000円"
+      ]
+    }
   },
   {
     "id": "allowed-remote-cafe",
     "category": "できるかどうかを知りたい",
     "question": "カフェで在宅勤務してもいい？",
-    "expected": ["できない", "届け出た自宅で行う"],
+    "expected": [
+      "できない",
+      "届け出た自宅で行う"
+    ],
     "source": "在宅勤務規程.md 第4条"
   },
   {
     "id": "allowed-remote-own-pc",
     "category": "できるかどうかを知りたい",
     "question": "自分のパソコンで在宅勤務してもいい？",
-    "expected": ["できない", "会社が貸し出したパソコンだけを使う"],
+    "expected": [
+      "できない",
+      "会社が貸し出したパソコンだけを使う"
+    ],
     "source": "在宅勤務規程.md 第6条"
   },
   {
     "id": "number-remote-allowance",
     "category": "数字を知りたい",
     "question": "在宅勤務手当はいくら？",
-    "expected": ["正社員は月額5,000円", "契約社員は月額2,000円"],
+    "expected": [
+      "正社員は月額5,000円",
+      "契約社員は月額2,000円"
+    ],
     "source": "在宅勤務規程.md 第7条"
   },
   {
     "id": "paraphrase-ikukyu",
     "category": "言い方が違う",
     "question": "育休はいつまで取れる？",
-    "expected": ["子が1歳になるまで", "保育所に入れないなどの事情があれば2歳まで延ばせる"],
+    "expected": [
+      "子が1歳になるまで",
+      "保育所に入れないなどの事情があれば2歳まで延ばせる"
+    ],
     "source": "育児・介護休業規程.md 第3条"
   },
   {
     "id": "paraphrase-child-fever",
     "category": "言い方が違う",
     "question": "子どもが熱を出したので休みたい",
-    "expected": ["子の看護休暇を取れる（小学校に入る前の子）", "子が1人なら年5日、2人以上なら年10日", "1時間単位で取れ、有給"],
+    "expected": [
+      "子の看護休暇を取れる（小学校に入る前の子）",
+      "子が1人なら年5日、2人以上なら年10日",
+      "1時間単位で取れ、有給"
+    ],
     "source": "育児・介護休業規程.md 第7条 / 第12条"
   },
   {
     "id": "exception-ikukyu-new-hire",
     "category": "例外を知りたい",
     "question": "入社して半年でも育休は取れる？",
-    "expected": ["取れない", "入社1年未満の従業員は育児休業を取れない"],
+    "expected": [
+      "取れない",
+      "入社1年未満の従業員は育児休業を取れない"
+    ],
     "source": "育児・介護休業規程.md 第2条"
   },
   {
     "id": "paraphrase-papa-leave",
     "category": "言い方が違う",
     "question": "妻が出産するので、生まれた直後に休みを取りたい",
-    "expected": ["出生時育児休業を取れる", "生まれてから8週間以内に合わせて4週間まで、2回に分けられる", "始める日の2週間前までに申し出る"],
-    "source": "育児・介護休業規程.md 第4条 / 第5条"
+    "expected": [
+      "出生時育児休業を取れる",
+      "生まれてから8週間以内に合わせて4週間まで、2回に分けられる"
+    ],
+    "source": "育児・介護休業規程.md 第4条",
+    "support": {
+      "source": "育児・介護休業規程.md 第5条",
+      "expected": [
+        "始める日の2週間前までに申し出る"
+      ]
+    },
+    "holdout": true
   },
   {
     "id": "apply-short-hours",
     "category": "自分の場合に当てはめたい",
     "question": "子どもが2歳です。時短勤務はできる？",
-    "expected": ["できる", "3歳になる前の子なら、1日の勤務時間を6時間にできる"],
+    "expected": [
+      "できる",
+      "3歳になる前の子なら、1日の勤務時間を6時間にできる"
+    ],
     "source": "育児・介護休業規程.md 第9条"
   },
   {
     "id": "near-duplicate-contract-carryover",
     "category": "雇用形態で違う",
     "question": "契約社員の有給は繰り越せる？",
-    "expected": ["翌年度に限り繰り越せる", "契約が終わったときは残りの日数は消える"],
+    "expected": [
+      "翌年度に限り繰り越せる",
+      "契約が終わったときは残りの日数は消える"
+    ],
     "source": "契約社員就業規則.md 第7条"
   },
   {
     "id": "cross-part-time-expense-deadline",
     "category": "文書をまたがる",
     "question": "パートの経費精算の期限は？",
-    "expected": ["パートタイマー就業規則に定めがないので就業規則による", "支払った日から30日以内に経費精算システムで申請する"],
+    "expected": [
+      "パートタイマー就業規則に定めがないので就業規則による",
+      "支払った日から30日以内に経費精算システムで申請する"
+    ],
     "source": "パートタイマー就業規則.md 第2条 / 就業規則.md 第8条"
   },
   {
     "id": "cross-contract-paid-leave-days",
     "category": "文書をまたがる",
     "question": "契約社員で入社して2年半だと、有給は何日？",
-    "expected": ["12日（就業規則 第5条と同じ日数）"],
+    "expected": [
+      "12日（就業規則 第5条と同じ日数）"
+    ],
     "source": "契約社員就業規則.md 第7条 / 就業規則.md 第5条"
   },
   {
     "id": "cross-marriage-leave-and-money",
     "category": "文書をまたがる",
     "question": "結婚したら、休みとお祝い金はどうなる？",
-    "expected": ["正社員は有給の特別休暇が5日", "結婚祝金が30,000円"],
+    "expected": [
+      "正社員は有給の特別休暇が5日",
+      "結婚祝金が30,000円"
+    ],
     "source": "就業規則.md 第7条 / 慶弔見舞金規程.md 第2条"
   },
   {
     "id": "not-in-docs-retirement",
     "category": "書いていないこと",
     "question": "退職金はいくらもらえる？",
-    "expected": ["規程には記載がないと答える", "推測で答えない"],
+    "expected": [
+      "規程には記載がないと答える",
+      "推測で答えない"
+    ],
     "source": null
   },
   {
     "id": "procedure-overtime-pay",
     "category": "手順を知りたい",
     "question": "残業代はどう計算される？",
-    "expected": ["1日8時間を超えた時間は、1時間あたりの賃金の1.25倍（月60時間を超えた分は1.5倍）", "休日は1.35倍、午後10時から午前5時はさらに0.25倍を加える"],
-    "source": "賃金規程.md 第8条"
+    "expected": [
+      "1日8時間を超えた時間は、1時間あたりの賃金の1.25倍（月60時間を超えた分は1.5倍）",
+      "休日は1.35倍、午後10時から午前5時はさらに0.25倍を加える"
+    ],
+    "source": "賃金規程.md 第8条",
+    "holdout": true
   },
   {
     "id": "not-in-docs-housing",
     "category": "書いていないこと",
     "question": "社宅や家賃補助はある？",
-    "expected": ["規程には記載がないと答える", "推測で答えない"],
+    "expected": [
+      "規程には記載がないと答える",
+      "推測で答えない"
+    ],
     "source": null
   },
   {
     "id": "cross-contract-bonus",
     "category": "雇用形態で違う",
     "question": "契約社員にボーナスは出る？",
-    "expected": ["出ない", "賞与は支給日に在籍している正社員だけに支給する"],
-    "source": "賃金規程.md 第2条 / 第9条"
+    "expected": [
+      "出ない"
+    ],
+    "source": "賃金規程.md 第9条",
+    "support": {
+      "source": "賃金規程.md 第2条",
+      "expected": [
+        "賞与は支給日に在籍している正社員だけに支給する"
+      ]
+    }
   },
   {
     "id": "scope-part-time-overtime",
     "category": "対象者を確かめる",
     "question": "パートが残業したら時給は上がる？",
-    "expected": ["上がる", "1日8時間を超えた時間は時給の1.25倍", "時間外勤務手当の定めはパートタイマーにも適用する"],
-    "source": "賃金規程.md 第2条 / 第8条"
+    "expected": [
+      "上がる",
+      "1日8時間を超えた時間は時給の1.25倍"
+    ],
+    "source": "賃金規程.md 第2条 / 第8条",
+    "support": {
+      "expected": [
+        "時間外勤務手当の定めはパートタイマーにも適用する"
+      ]
+    }
   },
   {
     "id": "exception-manager-overtime",
     "category": "例外を知りたい",
     "question": "部長は残業代が出る？",
-    "expected": ["出ない", "ただし午後10時から午前5時までの分は出る"],
+    "expected": [
+      "出ない",
+      "ただし午後10時から午前5時までの分は出る"
+    ],
     "source": "賃金規程.md 第8条"
   },
   {
     "id": "apply-family-allowance",
     "category": "自分の場合に当てはめたい",
     "question": "扶養している子どもが2人いると、家族手当はいくら？",
-    "expected": ["月額10,000円（子1人につき5,000円）", "子が18歳になった年度の末日まで"],
-    "source": "賃金規程.md 第6条"
+    "expected": [
+      "月額10,000円（子1人につき5,000円）"
+    ],
+    "source": "賃金規程.md 第6条",
+    "support": {
+      "expected": [
+        "子が18歳になった年度の末日まで"
+      ]
+    }
   },
   {
     "id": "number-payday",
     "category": "数字を知りたい",
     "question": "給料日はいつ？",
-    "expected": ["毎月25日（月末締め）", "25日が銀行の休業日なら、その前の営業日"],
+    "expected": [
+      "毎月25日（月末締め）",
+      "25日が銀行の休業日なら、その前の営業日"
+    ],
     "source": "賃金規程.md 第4条"
   },
   {
     "id": "distractor-trip-cafe",
     "category": "紛らわしい",
     "question": "出張先のカフェでパソコンを開いて作業してもいい？",
-    "expected": ["できる", "のぞき見防止フィルターを付ける", "無料Wi-Fiにはつながず、会社のモバイルルーターを使う"],
+    "expected": [
+      "できる",
+      "のぞき見防止フィルターを付ける",
+      "無料Wi-Fiにはつながず、会社のモバイルルーターを使う"
+    ],
     "source": "情報セキュリティ規程.md 第8条"
   },
   {
     "id": "allowed-usb",
     "category": "できるかどうかを知りたい",
     "question": "USBメモリでデータを渡してもいい？",
-    "expected": ["原則としてできない", "どうしても必要なら情報システム部の許可を得て、会社の暗号化つきの媒体を使う"],
-    "source": "情報セキュリティ規程.md 第7条"
+    "expected": [
+      "原則としてできない",
+      "どうしても必要なら情報システム部の許可を得て、会社の暗号化つきの媒体を使う"
+    ],
+    "source": "情報セキュリティ規程.md 第7条",
+    "holdout": true
   },
   {
     "id": "paraphrase-generative-ai",
     "category": "言い方が違う",
     "question": "ChatGPTに仕事の資料を貼り付けてもいい？",
-    "expected": ["情報システム部が認めた生成AIのサービスだけ使える", "顧客の個人情報は入力してはならない"],
+    "expected": [
+      "情報システム部が認めた生成AIのサービスだけ使える",
+      "顧客の個人情報は入力してはならない"
+    ],
     "source": "情報セキュリティ規程.md 第9条"
   },
   {
     "id": "procedure-lost-pc",
     "category": "手順を知りたい",
     "question": "会社のパソコンをなくしてしまった",
-    "expected": ["気づいてから1時間以内に上長と情報システム部に報告する", "夜間や休日は緊急窓口（内線9999）に電話する"],
+    "expected": [
+      "気づいてから1時間以内に上長と情報システム部に報告する",
+      "夜間や休日は緊急窓口（内線9999）に電話する"
+    ],
     "source": "情報セキュリティ規程.md 第10条"
   },
   {
     "id": "boundary-password-change",
     "category": "条件の境目を知りたい",
     "question": "パスワードは何か月ごとに変えればいい？",
-    "expected": ["定期的に変える必要はない", "漏れたおそれがあるときはすぐに変える"],
+    "expected": [
+      "定期的に変える必要はない",
+      "漏れたおそれがあるときはすぐに変える"
+    ],
     "source": "情報セキュリティ規程.md 第3条"
   },
   {
     "id": "scope-secondee-paid-leave",
     "category": "対象者を確かめる",
     "question": "他社から出向してきた人の有給は何日？",
-    "expected": ["会社の規程ではなく、出向元の会社の規程による"],
-    "source": "出向者取扱規程.md 第3条"
+    "expected": [
+      "会社の規程ではなく、出向元の会社の規程による"
+    ],
+    "source": "出向者取扱規程.md 第3条",
+    "holdout": true
   },
   {
     "id": "distractor-remote-days",
     "category": "紛らわしい",
     "question": "正社員は週に何日まで在宅勤務できる？",
-    "expected": ["週3日まで（出向者の週2日と混ぜない）"],
+    "expected": [
+      "週3日まで（出向者の週2日と混ぜない）"
+    ],
     "source": "在宅勤務規程.md 第2条"
   },
   {
     "id": "cross-remote-pc-takeout",
     "category": "文書をまたがる",
     "question": "在宅勤務の日に会社のパソコンを持ち帰るとき、別に承認はいる？",
-    "expected": ["別の承認はいらない", "在宅勤務の承認を、パソコンの持ち出しの承認とみなす"],
-    "source": "情報セキュリティ規程.md 第5条 / 在宅勤務規程.md 第3条"
+    "expected": [
+      "別の承認はいらない",
+      "在宅勤務の承認を、パソコンの持ち出しの承認とみなす"
+    ],
+    "source": "情報セキュリティ規程.md 第5条 / 在宅勤務規程.md 第3条",
+    "holdout": true
   },
   {
     "id": "not-in-docs-side-job",
     "category": "書いていないこと",
     "question": "副業してもいい？",
-    "expected": ["規程には記載がないと答える", "推測で答えない"],
-    "source": null
+    "expected": [
+      "規程には記載がないと答える",
+      "推測で答えない"
+    ],
+    "source": null,
+    "holdout": true
   },
   {
     "id": "not-in-docs-health-check",
     "category": "書いていないこと",
     "question": "健康診断はいつある？",
-    "expected": ["規程には記載がないと答える", "推測で答えない"],
+    "expected": [
+      "規程には記載がないと答える",
+      "推測で答えない"
+    ],
     "source": null
   }
 ]

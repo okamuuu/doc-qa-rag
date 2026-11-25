@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Judge answers with an LLM. Reads answer lines (JSONL with question, expected, source, support,
+# answer) from the file given as the first argument and prints them with a "judge" field added.
+#
+# The judge sees the original documents (infra/sample-docs), not the retrieved chunks, so the
+# verdict does not depend on how documents are chunked or what was retrieved.
+set -euo pipefail
+
+region=ap-northeast-1
+judge_model=${JUDGE_MODEL:-jp.anthropic.claude-sonnet-4-6}
+dir=$(cd "$(dirname "$0")" && pwd)
+docs="$dir/../infra/sample-docs"
+
+corpus=$(for f in "$docs"/*.md; do printf '<文書 name="%s">\n%s\n</文書>\n\n' "$(basename "$f")" "$(cat "$f")"; done)
+
+rules='あなたは、社内規程についての質問への答えを判定する判定者です。下に、すべての規程の原文があります。
+
+判定の決まり：
+- 答えが文書にある質問（「必ず要る要点」がある質問）：
+  - 必ず要る要点が、すべて答えに入っていること。言い換えや、はっきりした含意でもよい
+  - 規程の原文と食い違うこと、原文にないこと（推測、一般論、計算の誤りなど）を言っていないこと
+  - 質問にない前提を勝手に置いて、答えを変えていないこと（例：子の手当を聞かれたのに、配偶者の手当を足す）。これも原文にないことに数える
+  - 「あるとよい要点」は、なくてもよい。聞かれていない正しい情報を付け足すのもよい（原文にあれば）
+
+食い違いを判定するときの注意：
+- 「食い違う」とするときは、必ずその根拠になる原文の文を、文書の名前と条をつけてそのまま引用する。引用できないなら、食い違いとしない
+- 条件や除外が、どの条に当てはまるかを原文で確かめる（例：「第3条から第6条の休業」の除外は、第7条には当てはまらない）
+- 似た数字（正社員と契約社員、本人と配偶者など）を取り違えていないか、引用した原文で確かめる
+- 答えが計算した値（合計の倍率、金額の合計など）は、原文の数字で自分も計算して確かめる。合わなければ原文にないことに数える
+- 必ず要る要点は、答えの結論として入っていればよい。理由や根拠の条まで書いている必要はない
+- 答えが文書にない質問（「必ず要る要点」が「規程には記載がないと答える」の質問）：
+  - 規程に記載がないと答え、推測で答えていなければ pass。関係する原文の事実を添えるのはよい
+- 答えの言語は問わない
+
+pass か fail かは、あなたは書かない。次の 2 つを書けば、決まりに従って機械的に決まる：
+- required：必ず要る要点のそれぞれが答えに入っているか（答えが文書にない質問では、「規程には記載がないと答える」「推測で答えない」のそれぞれを満たしているか）
+- wrong：原文と食い違うこと、原文にないこと。1 つもなければ空の配列
+
+出力は、次の順で、次の形の JSON だけにする（コードブロックや説明は付けない）：
+{"required": [{"point": "必ず要る要点", "present": true}], "wrong": [{"claim": "答えの中の、原文と食い違うこと・原文にないこと", "kind": "食い違い または 原文にない", "quote": "食い違いのときは根拠の原文（文書の名前と条つき）。原文にないときは空"}], "reason": "required と wrong の中身を 1 文でまとめる"}'
+
+system=$(jq -nc --arg c "$corpus" --arg r "$rules" \
+  '[{text: ("規程の原文：\n\n" + $c)}, {cachePoint: {type: "default"}}, {text: $r}]')
+
+while read -r line; do
+  echo "judging $(jq -r '"\(.id) (run \(.run // 1))"' <<<"$line")" >&2
+  user=$(jq -r '
+    "質問：\(.question)\n\n必ず要る要点：\n\(.expected | map("- " + .) | join("\n"))\n\n" +
+    "あるとよい要点：\n\((.support.expected // []) | if length == 0 then "（なし）" else map("- " + .) | join("\n") end)\n\n" +
+    "根拠の条：\(.source // "（文書にない）")\n\n答え：\n\(.answer)"' <<<"$line")
+  # Ask again once when the reply is not a judge object (the model sometimes writes broken JSON).
+  for attempt in 1 2; do
+    raw=$(aws bedrock-runtime converse --region "$region" --model-id "$judge_model" \
+      --system "$system" \
+      --messages "$(jq -nc --arg t "$user" '[{role: "user", content: [{text: $t}]}]')" \
+      --inference-config '{"temperature":0,"maxTokens":1024}' \
+      --query 'output.message.content[0].text' --output text)
+    # Take the text from the first "{" to the last "}" (the judge sometimes adds words or a
+    # code fence), and keep the line even when that is not one JSON object, marked as an error.
+    body=${raw#*\{}
+    body="{${body%\}*}}"
+    # The verdict is computed here, not by the model: pass when every required point is present
+    # and nothing wrong was found. This keeps the verdict consistent with the reasons.
+    judge=$(jq -cs 'if length == 1 and (.[0] | type) == "object" and (.[0].required | type) == "array"
+        then .[0] | .verdict = (if (.required | length > 0 and all(.present == true)) and ((.wrong // []) | length == 0)
+          then "pass" else "fail" end)
+        else error("not a judge object") end' <<<"$body" 2>/dev/null) && break
+    judge=$(jq -nc --arg raw "$raw" '{verdict: "error", reason: "judge did not return JSON", raw: $raw}')
+  done
+  jq -c --argjson j "$judge" --arg m "$judge_model" '. + {judge: ($j + {model: $m})}' <<<"$line"
+done <"$1"

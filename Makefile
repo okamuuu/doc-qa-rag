@@ -34,8 +34,8 @@ upload: ## infra/sample-docs の中身を文書のバケットにそろえる（
 sync: ## 文書のバケットを Knowledge Base に取り込み、終わるまで待つ
 	npm --prefix infra run sync
 
-experiment: ## experiments/questions.json の質問を全部試し、結果を experiments/results に書く（PROMPT_FILE=ファイル でプロンプトを変える。既定は experiments/prompts/base.txt）
-	LABEL=$(LABEL) experiments/run.sh $(PROMPT_FILE)
+experiment: ## experiments/questions.json の質問に RUNS 回（既定 3）答えさせて判定し、結果を experiments/results に書く（PROMPT_FILE=ファイル でプロンプトを変える。既定は experiments/prompts/base.txt）
+	LABEL=$(LABEL) RUNS=$(RUNS) experiments/run.sh $(PROMPT_FILE)
 
 retrieval: ## 回答は作らず検索だけを試し、正解の条の順位とスコアの差を experiments/results に書く（experiment と retrieval は LABEL=名前 で結果のファイル名に名前を足す）
 	LABEL=$(LABEL) experiments/retrieval.sh
