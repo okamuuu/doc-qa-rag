@@ -10,8 +10,8 @@
     "id": "number-hotel",
     "category": "数字を知りたい",
     "question": "出張の宿泊費はいくらまで？",
-    "expected": ["1泊12,000円まで", "実費を支給する"],
-    "source": "就業規則.md 第9条"
+    "expected": ["一般の従業員は東京都と大阪市が14,000円、それ以外が12,000円まで", "部長以上は東京都と大阪市が18,000円、それ以外が15,000円まで", "実費を支給する"],
+    "source": "旅費規程.md 第8条"
   },
   {
     "id": "apply-paid-leave-days",
@@ -31,35 +31,203 @@
     "id": "allowed-remote-every-day",
     "category": "できるかどうかを知りたい",
     "question": "毎日在宅勤務してもいい？",
-    "expected": ["できない", "週3日まで", "上長の承認が必要"],
-    "source": "就業規則.md 第4条"
+    "expected": ["できない", "正社員は週3日まで（契約社員は週1日まで、パートタイマーは不可）", "前日までに申請し上長の承認が必要"],
+    "source": "在宅勤務規程.md 第2条"
   },
   {
     "id": "boundary-green-car",
     "category": "条件の境目を知りたい",
     "question": "片道2時間の出張でグリーン車に乗れる？",
-    "expected": ["乗れない", "グリーン車は片道3時間以上の場合"],
-    "source": "就業規則.md 第9条"
+    "expected": ["一般の従業員は乗れない", "グリーン車は片道3時間以上の場合", "部長以上は時間にかかわらず乗れる"],
+    "source": "旅費規程.md 第6条"
   },
   {
     "id": "paraphrase-marriage-leave",
     "category": "言い方が違う",
     "question": "結婚したら何日休める？",
-    "expected": ["5日", "有給の特別休暇"],
+    "expected": ["正社員は5日", "有給の特別休暇"],
     "source": "就業規則.md 第7条"
   },
   {
     "id": "not-in-docs-bonus",
     "category": "書いていないこと",
     "question": "賞与はいつ出る？",
-    "expected": ["就業規則には書かれていないと答える", "推測で答えない"],
+    "expected": ["規程には記載がないと答える", "推測で答えない"],
     "source": null
   },
   {
-    "id": "out-of-scope-part-time",
-    "category": "対象外の人",
+    "id": "cross-part-time-paid-leave",
+    "category": "文書をまたがる",
     "question": "アルバイトも有給は同じ？",
     "expected": ["同じではない", "週5日以上または週30時間以上なら正社員と同じ日数", "それ以外は週の勤務日数に応じた日数（入社6か月で週4日なら7日など）"],
-    "source": "パートタイマー就業規則.md 第5条"
+    "source": "パートタイマー就業規則.md 第5条 / 就業規則.md 第5条"
+  },
+  {
+    "id": "near-duplicate-contract-marriage-leave",
+    "category": "雇用形態で違う",
+    "question": "契約社員が結婚したら何日休める？",
+    "expected": ["3日", "有給の特別休暇"],
+    "source": "契約社員就業規則.md 第8条"
+  },
+  {
+    "id": "distractor-marriage-money",
+    "category": "紛らわしい",
+    "question": "結婚したらお祝い金はもらえる？",
+    "expected": ["もらえる", "結婚祝金は30,000円"],
+    "source": "慶弔見舞金規程.md 第2条"
+  },
+  {
+    "id": "near-duplicate-part-time-marriage-money",
+    "category": "雇用形態で違う",
+    "question": "パートが結婚したら祝い金はいくら？",
+    "expected": ["15,000円（パートタイマーは半額）"],
+    "source": "慶弔見舞金規程.md 第1条 / 第2条"
+  },
+  {
+    "id": "scope-part-time-hotel",
+    "category": "対象者を確かめる",
+    "question": "パートの出張の宿泊費はいくらまで？",
+    "expected": ["旅費規程はパートタイマーにも適用される", "東京都と大阪市が14,000円、それ以外が12,000円まで"],
+    "source": "旅費規程.md 第2条 / 第8条"
+  },
+  {
+    "id": "number-manager-hotel-tokyo",
+    "category": "数字を知りたい",
+    "question": "部長が東京に出張したら、宿泊費の上限は？",
+    "expected": ["18,000円"],
+    "source": "旅費規程.md 第8条"
+  },
+  {
+    "id": "exception-manager-green-car",
+    "category": "例外を知りたい",
+    "question": "部長は1時間の出張でもグリーン車に乗れる？",
+    "expected": ["乗れる", "部長以上は時間にかかわらずグリーン車を使ってよい"],
+    "source": "旅費規程.md 第6条"
+  },
+  {
+    "id": "number-overseas-per-diem",
+    "category": "数字を知りたい",
+    "question": "海外出張の日当はいくら？",
+    "expected": ["1日5,000円"],
+    "source": "旅費規程.md 第11条"
+  },
+  {
+    "id": "procedure-travel-settlement",
+    "category": "手順を知りたい",
+    "question": "出張の精算はいつまでにすればいい？",
+    "expected": ["帰った日から14日以内", "旅費精算システムで、領収書の画像を添付する"],
+    "source": "旅費規程.md 第5条"
+  },
+  {
+    "id": "cross-contract-remote",
+    "category": "文書をまたがる",
+    "question": "契約社員は在宅勤務できる？",
+    "expected": ["できる", "週1日まで", "在宅勤務手当は月額2,000円"],
+    "source": "契約社員就業規則.md 第6条 / 在宅勤務規程.md 第2条 / 第7条"
+  },
+  {
+    "id": "allowed-remote-cafe",
+    "category": "できるかどうかを知りたい",
+    "question": "カフェで在宅勤務してもいい？",
+    "expected": ["できない", "届け出た自宅で行う"],
+    "source": "在宅勤務規程.md 第4条"
+  },
+  {
+    "id": "allowed-remote-own-pc",
+    "category": "できるかどうかを知りたい",
+    "question": "自分のパソコンで在宅勤務してもいい？",
+    "expected": ["できない", "会社が貸し出したパソコンだけを使う"],
+    "source": "在宅勤務規程.md 第6条"
+  },
+  {
+    "id": "number-remote-allowance",
+    "category": "数字を知りたい",
+    "question": "在宅勤務手当はいくら？",
+    "expected": ["正社員は月額5,000円", "契約社員は月額2,000円"],
+    "source": "在宅勤務規程.md 第7条"
+  },
+  {
+    "id": "paraphrase-ikukyu",
+    "category": "言い方が違う",
+    "question": "育休はいつまで取れる？",
+    "expected": ["子が1歳になるまで", "保育所に入れないなどの事情があれば2歳まで延ばせる"],
+    "source": "育児・介護休業規程.md 第3条"
+  },
+  {
+    "id": "paraphrase-child-fever",
+    "category": "言い方が違う",
+    "question": "子どもが熱を出したので休みたい",
+    "expected": ["子の看護休暇を取れる（小学校に入る前の子）", "子が1人なら年5日、2人以上なら年10日", "1時間単位で取れ、有給"],
+    "source": "育児・介護休業規程.md 第7条 / 第12条"
+  },
+  {
+    "id": "exception-ikukyu-new-hire",
+    "category": "例外を知りたい",
+    "question": "入社して半年でも育休は取れる？",
+    "expected": ["取れない", "入社1年未満の従業員は育児休業を取れない"],
+    "source": "育児・介護休業規程.md 第2条"
+  },
+  {
+    "id": "paraphrase-papa-leave",
+    "category": "言い方が違う",
+    "question": "妻が出産するので、生まれた直後に休みを取りたい",
+    "expected": ["出生時育児休業を取れる", "生まれてから8週間以内に合わせて4週間まで、2回に分けられる", "始める日の2週間前までに申し出る"],
+    "source": "育児・介護休業規程.md 第4条 / 第5条"
+  },
+  {
+    "id": "apply-short-hours",
+    "category": "自分の場合に当てはめたい",
+    "question": "子どもが2歳です。時短勤務はできる？",
+    "expected": ["できる", "3歳になる前の子なら、1日の勤務時間を6時間にできる"],
+    "source": "育児・介護休業規程.md 第9条"
+  },
+  {
+    "id": "near-duplicate-contract-carryover",
+    "category": "雇用形態で違う",
+    "question": "契約社員の有給は繰り越せる？",
+    "expected": ["翌年度に限り繰り越せる", "契約が終わったときは残りの日数は消える"],
+    "source": "契約社員就業規則.md 第7条"
+  },
+  {
+    "id": "cross-part-time-expense-deadline",
+    "category": "文書をまたがる",
+    "question": "パートの経費精算の期限は？",
+    "expected": ["パートタイマー就業規則に定めがないので就業規則による", "支払った日から30日以内に経費精算システムで申請する"],
+    "source": "パートタイマー就業規則.md 第2条 / 就業規則.md 第8条"
+  },
+  {
+    "id": "cross-contract-paid-leave-days",
+    "category": "文書をまたがる",
+    "question": "契約社員で入社して2年半だと、有給は何日？",
+    "expected": ["12日（就業規則 第5条と同じ日数）"],
+    "source": "契約社員就業規則.md 第7条 / 就業規則.md 第5条"
+  },
+  {
+    "id": "cross-marriage-leave-and-money",
+    "category": "文書をまたがる",
+    "question": "結婚したら、休みとお祝い金はどうなる？",
+    "expected": ["正社員は有給の特別休暇が5日", "結婚祝金が30,000円"],
+    "source": "就業規則.md 第7条 / 慶弔見舞金規程.md 第2条"
+  },
+  {
+    "id": "not-in-docs-retirement",
+    "category": "書いていないこと",
+    "question": "退職金はいくらもらえる？",
+    "expected": ["規程には記載がないと答える", "推測で答えない"],
+    "source": null
+  },
+  {
+    "id": "not-in-docs-overtime-pay",
+    "category": "書いていないこと",
+    "question": "残業代はどう計算される？",
+    "expected": ["規程には記載がないと答える", "推測で答えない"],
+    "source": null
+  },
+  {
+    "id": "not-in-docs-housing",
+    "category": "書いていないこと",
+    "question": "社宅や家賃補助はある？",
+    "expected": ["規程には記載がないと答える", "推測で答えない"],
+    "source": null
   }
 ]
