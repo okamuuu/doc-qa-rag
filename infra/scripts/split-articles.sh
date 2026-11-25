@@ -3,7 +3,7 @@
 # Each file starts with a header so the chunk can be understood on its own:
 #
 #   # <document title>
-#   適用範囲：<the scope sentence of the document>
+#   適用範囲：<every item of the document's scope article, joined on one line>
 #   ## <chapter>            (when the document has chapters)
 #   ### 第N条（見出し）
 #   <article body>
@@ -20,7 +20,9 @@ mkdir -p "$out"
 
 for f in "$src"/*.md; do
   base=$(basename "$f" .md)
-  # The file is read twice: the first pass finds the scope sentence, the second writes articles.
+  # The file is read twice: the first pass collects the scope article, the second writes articles.
+  # The whole article is kept, not only its first sentence, because exclusions in later items
+  # (e.g. "入社1年未満は取れない") are what an answer needs and would otherwise be lost.
   awk -v out="$out" -v base="$base" '
     function flush() {
       if (art == "") return
@@ -32,8 +34,8 @@ for f in "$src"/*.md; do
       close(path)
     }
     FNR == NR {
-      if ($0 ~ /^### /) in_scope = ($0 ~ /適用範囲/)
-      else if (in_scope && scope == "" && $0 ~ /適用/) { scope = $0; sub(/^[0-9]+\. /, "", scope) }
+      if ($0 ~ /^#/) in_scope = ($0 ~ /^### .*適用範囲/)
+      else if (in_scope && $0 != "") { scope = (scope == "" ? "" : scope " ") $0 }
       next
     }
     /^# / { title = substr($0, 3); sub(/（架空）$/, "", title); next }
