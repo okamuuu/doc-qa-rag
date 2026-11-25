@@ -40,7 +40,7 @@
 
 | 項目 | 値 | 意味 |
 |---|---|---|
-| 埋め込みモデル | Amazon Titan Text Embeddings V2（`amazon.titan-embed-text-v2:0`） | 文章をベクトルにする |
+| ベクトル化のモデル（埋め込みモデル） | Amazon Titan Text Embeddings V2（`amazon.titan-embed-text-v2:0`） | 文章をベクトルにする |
 | 次元数 | 512 | 1 件のベクトルの数字の個数。Titan V2 は 256、512、1024 から選べる |
 | 数字の形式 | float32 | |
 | 保存先 | S3 Vectors のインデックス | |

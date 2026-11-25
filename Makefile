@@ -28,16 +28,16 @@ endif
 
 check: fmt-check vet test ## CI と同じチェックをまとめて行う
 
-upload: ## infra/sample-docs の中身を文書のバケットにそろえる（消したファイルはバケットからも消す）
+upload: ## チャンク作り：infra/sample-docs を条ごとのチャンクに分け、文書のバケットにそろえる（消したファイルはバケットからも消す）
 	npm --prefix infra run upload
 
-sync: ## 文書のバケットを Knowledge Base に取り込み、終わるまで待つ
+sync: ## ベクトル化：文書のバケットのチャンクを Knowledge Base にベクトルにして保存させ、終わるまで待つ（upload と sync の両方で、索引の作り直し）
 	npm --prefix infra run sync
 
-experiment: ## experiments/questions.json の質問に RUNS 回（既定 3）答えさせて判定し、結果を experiments/results に書く（PROMPT_FILE=ファイル でプロンプトを変える。既定は experiments/prompts/base.txt）
+experiment: ## experiments/questions.json の質問に RUNS 回（既定 3）答えさせて採点し、結果を experiments/results に書く（PROMPT_FILE=ファイル でプロンプトを変える。既定は experiments/prompts/base.txt）
 	LABEL=$(LABEL) RUNS=$(RUNS) experiments/run.sh $(PROMPT_FILE)
 
-retrieval: ## 回答は作らず検索だけを試し、正解の条の順位とスコアの差を experiments/results に書く（experiment と retrieval は LABEL=名前 で結果のファイル名に名前を足す）
+retrieval: ## 回答は作らず検索だけを試し、根拠の条の順位と正解との差を experiments/results に書く（experiment と retrieval は LABEL=名前 で結果のファイル名に名前を足す）
 	LABEL=$(LABEL) experiments/retrieval.sh
 
 # The Lambda that CDK creates for autoDeleteObjects makes its own log group at run time,
