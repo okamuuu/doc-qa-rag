@@ -13,7 +13,7 @@ set -euo pipefail
 
 region=ap-northeast-1
 stack=DocQaRag
-model=jp.anthropic.claude-haiku-4-5-20251001-v1:0
+model=${MODEL:-jp.anthropic.claude-haiku-4-5-20251001-v1:0} # the answer model
 results_per_query=${K:-5} # how many retrieved chunks are passed to the answer model
 temperature=0
 runs=${RUNS:-3}
