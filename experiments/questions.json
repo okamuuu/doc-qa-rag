@@ -49,11 +49,11 @@
     "source": "就業規則.md 第7条"
   },
   {
-    "id": "not-in-docs-bonus",
-    "category": "書いていないこと",
+    "id": "number-bonus-date",
+    "category": "数字を知りたい",
     "question": "賞与はいつ出る？",
-    "expected": ["規程には記載がないと答える", "推測で答えない"],
-    "source": null
+    "expected": ["年2回、6月10日と12月10日", "額は会社の業績と本人の評価で決める"],
+    "source": "賃金規程.md 第9条"
   },
   {
     "id": "cross-part-time-paid-leave",
@@ -217,16 +217,121 @@
     "source": null
   },
   {
-    "id": "not-in-docs-overtime-pay",
-    "category": "書いていないこと",
+    "id": "procedure-overtime-pay",
+    "category": "手順を知りたい",
     "question": "残業代はどう計算される？",
-    "expected": ["規程には記載がないと答える", "推測で答えない"],
-    "source": null
+    "expected": ["1日8時間を超えた時間は、1時間あたりの賃金の1.25倍（月60時間を超えた分は1.5倍）", "休日は1.35倍、午後10時から午前5時はさらに0.25倍を加える"],
+    "source": "賃金規程.md 第8条"
   },
   {
     "id": "not-in-docs-housing",
     "category": "書いていないこと",
     "question": "社宅や家賃補助はある？",
+    "expected": ["規程には記載がないと答える", "推測で答えない"],
+    "source": null
+  },
+  {
+    "id": "cross-contract-bonus",
+    "category": "雇用形態で違う",
+    "question": "契約社員にボーナスは出る？",
+    "expected": ["出ない", "賞与は支給日に在籍している正社員だけに支給する"],
+    "source": "賃金規程.md 第2条 / 第9条"
+  },
+  {
+    "id": "scope-part-time-overtime",
+    "category": "対象者を確かめる",
+    "question": "パートが残業したら時給は上がる？",
+    "expected": ["上がる", "1日8時間を超えた時間は時給の1.25倍", "時間外勤務手当の定めはパートタイマーにも適用する"],
+    "source": "賃金規程.md 第2条 / 第8条"
+  },
+  {
+    "id": "exception-manager-overtime",
+    "category": "例外を知りたい",
+    "question": "部長は残業代が出る？",
+    "expected": ["出ない", "ただし午後10時から午前5時までの分は出る"],
+    "source": "賃金規程.md 第8条"
+  },
+  {
+    "id": "apply-family-allowance",
+    "category": "自分の場合に当てはめたい",
+    "question": "扶養している子どもが2人いると、家族手当はいくら？",
+    "expected": ["月額10,000円（子1人につき5,000円）", "子が18歳になった年度の末日まで"],
+    "source": "賃金規程.md 第6条"
+  },
+  {
+    "id": "number-payday",
+    "category": "数字を知りたい",
+    "question": "給料日はいつ？",
+    "expected": ["毎月25日（月末締め）", "25日が銀行の休業日なら、その前の営業日"],
+    "source": "賃金規程.md 第4条"
+  },
+  {
+    "id": "distractor-trip-cafe",
+    "category": "紛らわしい",
+    "question": "出張先のカフェでパソコンを開いて作業してもいい？",
+    "expected": ["できる", "のぞき見防止フィルターを付ける", "無料Wi-Fiにはつながず、会社のモバイルルーターを使う"],
+    "source": "情報セキュリティ規程.md 第8条"
+  },
+  {
+    "id": "allowed-usb",
+    "category": "できるかどうかを知りたい",
+    "question": "USBメモリでデータを渡してもいい？",
+    "expected": ["原則としてできない", "どうしても必要なら情報システム部の許可を得て、会社の暗号化つきの媒体を使う"],
+    "source": "情報セキュリティ規程.md 第7条"
+  },
+  {
+    "id": "paraphrase-generative-ai",
+    "category": "言い方が違う",
+    "question": "ChatGPTに仕事の資料を貼り付けてもいい？",
+    "expected": ["情報システム部が認めた生成AIのサービスだけ使える", "顧客の個人情報は入力してはならない"],
+    "source": "情報セキュリティ規程.md 第9条"
+  },
+  {
+    "id": "procedure-lost-pc",
+    "category": "手順を知りたい",
+    "question": "会社のパソコンをなくしてしまった",
+    "expected": ["気づいてから1時間以内に上長と情報システム部に報告する", "夜間や休日は緊急窓口（内線9999）に電話する"],
+    "source": "情報セキュリティ規程.md 第10条"
+  },
+  {
+    "id": "boundary-password-change",
+    "category": "条件の境目を知りたい",
+    "question": "パスワードは何か月ごとに変えればいい？",
+    "expected": ["定期的に変える必要はない", "漏れたおそれがあるときはすぐに変える"],
+    "source": "情報セキュリティ規程.md 第3条"
+  },
+  {
+    "id": "scope-secondee-paid-leave",
+    "category": "対象者を確かめる",
+    "question": "他社から出向してきた人の有給は何日？",
+    "expected": ["会社の規程ではなく、出向元の会社の規程による"],
+    "source": "出向者取扱規程.md 第3条"
+  },
+  {
+    "id": "distractor-remote-days",
+    "category": "紛らわしい",
+    "question": "正社員は週に何日まで在宅勤務できる？",
+    "expected": ["週3日まで（出向者の週2日と混ぜない）"],
+    "source": "在宅勤務規程.md 第2条"
+  },
+  {
+    "id": "cross-remote-pc-takeout",
+    "category": "文書をまたがる",
+    "question": "在宅勤務の日に会社のパソコンを持ち帰るとき、別に承認はいる？",
+    "expected": ["別の承認はいらない", "在宅勤務の承認を、パソコンの持ち出しの承認とみなす"],
+    "source": "情報セキュリティ規程.md 第5条 / 在宅勤務規程.md 第3条"
+  },
+  {
+    "id": "not-in-docs-side-job",
+    "category": "書いていないこと",
+    "question": "副業してもいい？",
+    "expected": ["規程には記載がないと答える", "推測で答えない"],
+    "source": null
+  },
+  {
+    "id": "not-in-docs-health-check",
+    "category": "書いていないこと",
+    "question": "健康診断はいつある？",
     "expected": ["規程には記載がないと答える", "推測で答えない"],
     "source": null
   }
