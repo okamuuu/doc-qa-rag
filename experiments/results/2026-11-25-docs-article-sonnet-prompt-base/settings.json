@@ -1,0 +1,14 @@
+{
+  "date": "2026-11-25",
+  "data_source": "docs-article",
+  "chunking": {
+    "chunkingStrategy": "NONE"
+  },
+  "embedding": "amazon.titan-embed-text-v2:0",
+  "answer_model": "jp.anthropic.claude-sonnet-4-6",
+  "results_per_query": 5,
+  "temperature": 0,
+  "runs": 3,
+  "prompt": "prompts/base.txt",
+  "label": "sonnet"
+}
