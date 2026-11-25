@@ -1,4 +1,4 @@
-.PHONY: help fmt fmt-check vet test check upload sync experiment destroy
+.PHONY: help fmt fmt-check vet test check upload sync experiment retrieval destroy
 
 # go vet and go test fail when backend/ has no packages yet, so skip them until it does
 HAS_GO_PACKAGES := $(shell go -C backend list ./... 2>/dev/null)
@@ -36,6 +36,9 @@ sync: ## 文書のバケットを Knowledge Base に取り込み、終わるま�
 
 experiment: ## experiments/questions.json の質問を全部試し、結果を experiments/results に書く（PROMPT_FILE=ファイル でプロンプトを変える。既定は experiments/prompts/base.txt）
 	experiments/run.sh $(PROMPT_FILE)
+
+retrieval: ## 回答は作らず検索だけを試し、正解の条の順位とスコアの差を experiments/results に書く
+	experiments/retrieval.sh
 
 # The Lambda that CDK creates for autoDeleteObjects makes its own log group at run time,
 # outside the stack, so cdk destroy leaves it behind. Delete it here too.
