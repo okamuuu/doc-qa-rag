@@ -89,11 +89,40 @@ filter_role() { # employee type; reads a Retrieve response on stdin
 }
 roles=$(mktemp)
 
+# EXCLUDE=1 shows the top EXCLUDE_TOP (default 30) results of the vector search, with their
+# chunk text, to an LLM (Claude Haiku 4.5, temperature 0, prompts/exclude.txt) and drops the
+# ones it names as clearly unrelated to the question. The order of the rest is kept, so the
+# results below are moved up. What was dropped per question is written next to the report
+# (<report>-excluded.tsv).
+exclude_top=${EXCLUDE_TOP:-30}
+exclude_model=jp.anthropic.claude-haiku-4-5-20251001-v1:0
+excluded=$(mktemp)
+exclude() { # question, id; reads a Retrieve response on stdin and prints it without the dropped
+  local hits user reply drop
+  hits=$(cat)
+  user=$(jq -r --arg q "$1" --argjson n "$exclude_top" '
+    "質問：\($q)\n\n" + ([.retrievalResults[0:$n] | to_entries[] | "<条 \(.key + 1)>\n\(.value.content.text)\n</条 \(.key + 1)>"] | join("\n\n"))' <<<"$hits")
+  reply=$(aws bedrock-runtime converse --region "$region" --model-id "$exclude_model" \
+    --system "$(jq -nc --rawfile s "$dir/prompts/exclude.txt" '[{text: $s}]')" \
+    --messages "$(jq -nc --arg t "$user" '[{role: "user", content: [{text: $t}]}]')" \
+    --inference-config '{"temperature":0,"maxTokens":200}' \
+    --query 'output.message.content[0].text' --output text)
+  # Numbers in the reply that point into the shown results (1-based).
+  drop=$(jq -nc --arg r "$reply" --argjson n "$exclude_top" '[$r | scan("[0-9]+") | tonumber | select(. >= 1 and . <= $n)] | unique')
+  jq -r --arg id "$2" --arg reply "$reply" --argjson d "$drop" \
+    '"\($id)\t\($reply | gsub("[\\t\\n]"; " "))\t\([.retrievalResults | to_entries[] | select((.key + 1) as $k | $d | index($k)) | .value.location.s3Location.uri | split("/")[-1]] | join(","))"' \
+    <<<"$hits" >>"$excluded"
+  jq -c --argjson d "$drop" '.retrievalResults |= [to_entries[] | select((.key + 1) as $k | $d | index($k) | not) | .value]' <<<"$hits"
+}
+maybe_exclude() { # question, id
+  if [ -n "${EXCLUDE:-}" ]; then exclude "$1" "$2"; else cat; fi
+}
+
 # Retrieve returns at most 100 results, so this counts all chunks while there are fewer than 100.
 chunk_count=$(retrieve "規程" 100 | jq '.retrievalResults | length')
 
 rows=$(mktemp)
-trap 'rm -f "$rows" "$queries" "$roles"' EXIT
+trap 'rm -f "$rows" "$queries" "$roles" "$excluded"' EXIT
 
 jq -c '.[] | select(.source != null)' "$dir/questions.json" | while read -r q; do
   echo "retrieving $(jq -r '.id' <<<"$q")" >&2
@@ -107,7 +136,8 @@ jq -c '.[] | select(.source != null)' "$dir/questions.json" | while read -r q; d
     role=$(role_of "$(jq -r '.question' <<<"$q")")
     printf '%s\t%s\t%s\n' "$(jq -r '.id' <<<"$q")" "$(jq -r '.question' <<<"$q")" "$role" >>"$roles"
   fi
-  search "$query" "$depth" | filter_role "$role" | jq -c --argjson q "$q" '
+  search "$query" "$depth" | filter_role "$role" |
+    maybe_exclude "$(jq -r '.question' <<<"$q")" "$(jq -r '.id' <<<"$q")" | jq -c --argjson q "$q" '
     # "a.md 第2条 / 第9条 / b.md 第5条" -> [{file: "a.md", art: "第2条"}, ...]
     ($q.source | split(" / ") | reduce .[] as $p ({file: null, golds: []};
       ($p | capture("^(?:(?<f>\\S+\\.md) )?(?<a>第[0-9]+条)$")) as $c
@@ -197,6 +227,9 @@ if [ -n "${REWRITE:-}" ]; then
 fi
 if [ -n "${FILTER:-}" ]; then
   { printf 'id\tquestion\trole\n'; cat "$roles"; } >"${out%.md}-roles.tsv"
+fi
+if [ -n "${EXCLUDE:-}" ]; then
+  { printf 'id\treply\texcluded\n'; cat "$excluded"; } >"${out%.md}-excluded.tsv"
 fi
 
 echo "wrote $out" >&2
