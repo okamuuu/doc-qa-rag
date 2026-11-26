@@ -34,7 +34,7 @@ upload: ## チャンク作り：infra/sample-docs を条ごとのチャンクに
 sync: ## ベクトル化：文書のバケットのチャンクを Knowledge Base にベクトルにして保存させ、終わるまで待つ（upload と sync の両方で、索引の作り直し）
 	npm --prefix infra run sync
 
-experiment: ## experiments/questions.json の質問に RUNS 回（既定 3）答えさせて採点し、結果を experiments/results に書く（PROMPT_FILE=ファイル でプロンプトを変える。既定は experiments/prompts/base.txt。K=数 で回答のモデルに渡すチャンクの数を変える。既定は 5。JUDGE=claude で Claude Code に答え合わせさせる。既定は bedrock。MODEL=モデルID で回答のモデルを変える。既定は Haiku 4.5）
+experiment: ## experiments/questions.json の質問に RUNS 回（既定 3）答えさせて採点し、結果を experiments/results に書く（PROMPT_FILE=ファイル でプロンプトを変える。既定は experiments/prompts/base.txt。K=数 で回答のモデルに渡すチャンクの数を変える。既定は 5。JUDGE=claude で Claude Code に採点させる。既定は bedrock。MODEL=モデルID で回答のモデルを変える。既定は Haiku 4.5）
 	LABEL=$(LABEL) RUNS=$(RUNS) K=$(K) JUDGE=$(JUDGE) MODEL=$(MODEL) experiments/run.sh $(PROMPT_FILE)
 
 retrieval: ## 回答は作らず検索だけを試し、根拠の条の順位と正解との差を experiments/results に書く（experiment と retrieval は LABEL=名前 で結果のファイル名に名前を足す）
