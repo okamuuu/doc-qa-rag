@@ -46,12 +46,56 @@ expand_query() { # question -> question plus matching rule terms
 }
 queries=$(mktemp)
 
+# The employee type named in the question, read from its words only (empty when none).
+role_of() { # question -> employee type or empty
+  case "$1" in
+    *パート* | *アルバイト*) echo パートタイマー ;;
+    *契約社員*) echo 契約社員 ;;
+    *出向*) echo 出向者 ;;
+    *正社員*) echo 正社員 ;;
+    *) echo "" ;;
+  esac
+}
+
+# LINKS=1 adds, right after each of the top LINKS_TOP (default 5) results, the articles linked to
+# it, wherever they rank: (1) articles its text refers to by name ("就業規則 第5条"), and (2) for
+# a question naming an employee type, the article that makes it apply to that type (the "basis"
+# column of infra/scripts/applicability.tsv, e.g. 賃金規程 第2条 for 賃金規程 第8条 and a
+# part-timer). What was added per question is written to <report>-links.tsv.
+links_top=${LINKS_TOP:-5}
+basis=$(awk -F'\t' 'NR > 1 && $5 != "-" { print $1 "\t" $2 "\t" $5 }' "$dir/../infra/scripts/applicability.tsv" |
+  jq -R -s -c 'split("\n") | map(select(. != "") | split("\t")) | map({key: "\(.[0])\t\(.[1])",
+    value: (.[2] | split(";") | map(split(":") | {key: .[0], value: (.[1] | sub(" "; "_") + ".md")}) | from_entries)}) | from_entries')
+links=$(mktemp)
+add_links() { # employee type, id; reads a Retrieve response on stdin
+  local out
+  out=$(jq -c --arg role "$1" --argjson basis "$basis" --argjson n "$links_top" '
+    def file: .location.s3Location.uri | split("/")[-1];
+    def doc_art: file | capture("^(?<d>.+)_(?<a>第[0-9]+条)\\.md$");
+    def refs: [.content.text | scan("(パートタイマー就業規則|契約社員就業規則|育児・介護休業規程|情報セキュリティ規程|慶弔見舞金規程|出向者取扱規程|在宅勤務規程|就業規則|賃金規程|旅費規程) (第[0-9]+条)") | "\(.[0])_\(.[1]).md"];
+    def based: if $role == "" then [] else doc_art as $x
+      | [($basis["\($x.d)\t\($x.a)"] // $basis["\($x.d)\t*"] // {})[$role] // empty] end;
+    (.retrievalResults | map({key: file, value: .}) | from_entries) as $by
+    | .retrievalResults as $r
+    | ($r[0:$n] | map(file)) as $top
+    | (reduce ($r[0:$n][]) as $c ({out: [], seen: $top, added: []};
+        ([$c | refs[], based[]] | map(select(. as $f | $by[$f] != null))) as $l
+        | .out += [$c]
+        | reduce $l[] as $f (.; if (.seen | index($f)) then . else .out += [$by[$f]] | .seen += [$f] | .added += [$f] end))) as $acc
+    | {retrievalResults: ($acc.out + [$r[$n:][] | select(file as $f | $acc.added | index($f) | not)]), added: $acc.added}')
+  jq -r --arg id "$2" '"\($id)\t\(.added | join(","))"' <<<"$out" >>"$links"
+  jq -c '{retrievalResults}' <<<"$out"
+}
+maybe_links() { # employee type, id
+  if [ -n "${LINKS:-}" ]; then add_links "$1" "$2"; else cat; fi
+}
+
 # Retrieve returns at most 100 results, so this counts all chunks while there are fewer than 100.
 chunk_count=$(retrieve "規程" 100 | jq '.retrievalResults | length')
 
 rows=$(mktemp)
 material=$(mktemp)
-trap 'rm -f "$rows" "$queries" "$material"' EXIT
+trap 'rm -f "$rows" "$queries" "$links" "$material"' EXIT
 
 jq -c '.[] | select(.source != null)' "$dir/questions.json" | while read -r q; do
   echo "retrieving $(jq -r '.id' <<<"$q")" >&2
@@ -60,7 +104,7 @@ jq -c '.[] | select(.source != null)' "$dir/questions.json" | while read -r q; d
     query=$(expand_query "$query")
     printf '%s\t%s\t%s\n' "$(jq -r '.id' <<<"$q")" "$(jq -r '.question' <<<"$q")" "$query" >>"$queries"
   fi
-  final=$(retrieve "$query" "$depth")
+  final=$(retrieve "$query" "$depth" | maybe_links "$(role_of "$(jq -r '.question' <<<"$q")")" "$(jq -r '.id' <<<"$q")")
   # MATERIAL=k writes each question's final top k chunks (what an answer model would be given)
   # to <report>-material.jsonl, for experiments/answer.sh.
   if [ -n "${MATERIAL:-}" ]; then
@@ -155,6 +199,9 @@ jq -rs --arg ds "$ds_name" --arg date "$(date +%Y-%m-%d)" --argjson chunks "$chu
 
 if [ -n "${GLOSSARY:-}" ]; then
   { printf 'id\tquestion\trewritten\n'; cat "$queries"; } >"${out%.md}-queries.tsv"
+fi
+if [ -n "${LINKS:-}" ]; then
+  { printf 'id\tadded\n'; cat "$links"; } >"${out%.md}-links.tsv"
 fi
 if [ -n "${MATERIAL:-}" ]; then
   cp "$material" "${out%.md}-material.jsonl"
