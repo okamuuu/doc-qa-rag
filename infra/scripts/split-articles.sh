@@ -8,10 +8,13 @@
 #   ### 第N条（見出し）
 #   <article body>
 #
-# With an applicability table (third argument, TSV: document, article or "*", target), the
-# second line is instead "対象：<target>", taken from the row for the article, or else the
-# document's "*" row. The table says, article by article, who the article applies to after
+# With an applicability table (third argument, TSV: document, article or "*", target, related),
+# each chunk also gets <file>.metadata.json with a "related" string list: the employee types
+# the article says something about (who it applies to, or who it excludes). The row for the
+# article is used, or else the document's "*" row. The table is made by reading the rules,
 # following references such as "この規則に定めのないことは、就業規則の定めによる".
+# With TARGET_HEADER=1 as well, the second line is "対象：<target>" instead of the scope
+# sentence (cycle 009).
 #
 # The output is named <document>_第N条.md. Used with the data source chunking set to NONE,
 # so one file becomes one chunk.
@@ -27,26 +30,34 @@ mkdir -p "$out"
 for f in "$src"/*.md; do
   base=$(basename "$f" .md)
   # The file is read twice: the first pass finds the scope sentence, the second writes articles.
-  awk -v out="$out" -v base="$base" -v table="$table" '
+  awk -v out="$out" -v base="$base" -v table="$table" -v target_header="${TARGET_HEADER:-}" '
     BEGIN {
       if (table != "") {
         while ((getline line < table) > 0) {
           split(line, c, "\t")
-          if (c[1] != "document") target[c[1] "\t" c[2]] = c[3]
+          if (c[1] != "document") { target[c[1] "\t" c[2]] = c[3]; related[c[1] "\t" c[2]] = c[4] }
         }
         close(table)
       }
     }
+    function lookup(m, k) { return (k in m) ? m[k] : m[base "\t*"] }
     function flush() {
       if (art == "") return
       path = out "/" base "_" num ".md"
       printf "# %s\n", title > path
       if (table != "") {
-        t = target[base "\t" num]
-        if (t == "") t = target[base "\t*"]
-        if (t == "") { print "no applicability row for " base " " num > "/dev/stderr"; exit 1 }
-        printf "対象：%s\n", t > path
-      } else if (scope != "") printf "適用範囲：%s\n", scope > path
+        k = base "\t" num
+        t = lookup(target, k); r = lookup(related, k)
+        if (t == "" || r == "") { print "no applicability row for " base " " num > "/dev/stderr"; exit 1 }
+        n = split(r, roles, ",")
+        list = ""
+        for (i = 1; i <= n; i++) list = list (i > 1 ? ", " : "") "\"" roles[i] "\""
+        meta = path ".metadata.json"
+        printf "{\"metadataAttributes\": {\"related\": {\"value\": {\"type\": \"STRING_LIST\", \"stringListValue\": [%s]}, \"includeForEmbedding\": false}}}\n", list > meta
+        close(meta)
+      }
+      if (table != "" && target_header != "") printf "対象：%s\n", t > path
+      else if (scope != "") printf "適用範囲：%s\n", scope > path
       if (art_chapter != "") printf "%s\n", art_chapter > path
       printf "%s\n%s", art, body > path
       close(path)
@@ -69,4 +80,4 @@ for f in "$src"/*.md; do
   ' "$f" "$f"
 done
 
-echo "split $(ls "$src"/*.md | wc -l | tr -d ' ') documents into $(ls "$out" | wc -l | tr -d ' ') articles in $out" >&2
+echo "split $(ls "$src"/*.md | wc -l | tr -d ' ') documents into $(ls "$out"/*.md | wc -l | tr -d ' ') articles in $out" >&2

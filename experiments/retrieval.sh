@@ -69,11 +69,31 @@ rewrite() { # question
 }
 queries=$(mktemp)
 
+# FILTER=1 drops, after the vector search, the chunks whose "related" metadata (employee types
+# the article is about; infra/scripts/applicability.tsv) does not include the employee type
+# named in the question. The type is read from the question's words only; a question that
+# names none is not filtered. The type used per question is written next to the report
+# (<report>-roles.tsv).
+role_of() { # question -> employee type or empty
+  case "$1" in
+    *パート* | *アルバイト*) echo パートタイマー ;;
+    *契約社員*) echo 契約社員 ;;
+    *出向*) echo 出向者 ;;
+    *正社員*) echo 正社員 ;;
+    *) echo "" ;;
+  esac
+}
+filter_role() { # employee type; reads a Retrieve response on stdin
+  jq -c --arg role "$1" 'if $role == "" then . else
+    .retrievalResults |= map(select((.metadata.related // []) | index($role))) end'
+}
+roles=$(mktemp)
+
 # Retrieve returns at most 100 results, so this counts all chunks while there are fewer than 100.
 chunk_count=$(retrieve "規程" 100 | jq '.retrievalResults | length')
 
 rows=$(mktemp)
-trap 'rm -f "$rows" "$queries"' EXIT
+trap 'rm -f "$rows" "$queries" "$roles"' EXIT
 
 jq -c '.[] | select(.source != null)' "$dir/questions.json" | while read -r q; do
   echo "retrieving $(jq -r '.id' <<<"$q")" >&2
@@ -82,7 +102,12 @@ jq -c '.[] | select(.source != null)' "$dir/questions.json" | while read -r q; d
     query=$(rewrite "$query")
     printf '%s\t%s\t%s\n' "$(jq -r '.id' <<<"$q")" "$(jq -r '.question' <<<"$q")" "$query" >>"$queries"
   fi
-  search "$query" "$depth" | jq -c --argjson q "$q" '
+  role=""
+  if [ -n "${FILTER:-}" ]; then
+    role=$(role_of "$(jq -r '.question' <<<"$q")")
+    printf '%s\t%s\t%s\n' "$(jq -r '.id' <<<"$q")" "$(jq -r '.question' <<<"$q")" "$role" >>"$roles"
+  fi
+  search "$query" "$depth" | filter_role "$role" | jq -c --argjson q "$q" '
     # "a.md 第2条 / 第9条 / b.md 第5条" -> [{file: "a.md", art: "第2条"}, ...]
     ($q.source | split(" / ") | reduce .[] as $p ({file: null, golds: []};
       ($p | capture("^(?:(?<f>\\S+\\.md) )?(?<a>第[0-9]+条)$")) as $c
@@ -169,6 +194,9 @@ jq -rs --arg ds "$ds_name" --arg date "$(date +%Y-%m-%d)" --argjson chunks "$chu
 
 if [ -n "${REWRITE:-}" ]; then
   { printf 'id\tquestion\trewritten\n'; cat "$queries"; } >"${out%.md}-queries.tsv"
+fi
+if [ -n "${FILTER:-}" ]; then
+  { printf 'id\tquestion\trole\n'; cat "$roles"; } >"${out%.md}-roles.tsv"
 fi
 
 echo "wrote $out" >&2
