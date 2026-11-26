@@ -62,6 +62,8 @@ role_of() { # question -> employee type or empty
 # a question naming an employee type, the article that makes it apply to that type (the "basis"
 # column of infra/scripts/applicability.tsv, e.g. 賃金規程 第2条 for 賃金規程 第8条 and a
 # part-timer). What was added per question is written to <report>-links.tsv.
+# LINKS_SKIP_NAMED=1 does not add (2) when the article body (without the chunk header) already
+# names the employee type, e.g. 賃金規程 第9条 "契約社員…には支給しない" for a contract employee.
 links_top=${LINKS_TOP:-5}
 basis=$(awk -F'\t' 'NR > 1 && $5 != "-" { print $1 "\t" $2 "\t" $5 }' "$dir/../infra/scripts/applicability.tsv" |
   jq -R -s -c 'split("\n") | map(select(. != "") | split("\t")) | map({key: "\(.[0])\t\(.[1])",
@@ -69,11 +71,17 @@ basis=$(awk -F'\t' 'NR > 1 && $5 != "-" { print $1 "\t" $2 "\t" $5 }' "$dir/../i
 links=$(mktemp)
 add_links() { # employee type, id; reads a Retrieve response on stdin
   local out
-  out=$(jq -c --arg role "$1" --argjson basis "$basis" --argjson n "$links_top" '
+  out=$(jq -c --arg role "$1" --argjson basis "$basis" --argjson n "$links_top" \
+    --argjson skip_named "$([ -n "${LINKS_SKIP_NAMED:-}" ] && echo true || echo false)" '
     def file: .location.s3Location.uri | split("/")[-1];
     def doc_art: file | capture("^(?<d>.+)_(?<a>第[0-9]+条)\\.md$");
     def refs: [.content.text | scan("(パートタイマー就業規則|契約社員就業規則|育児・介護休業規程|情報セキュリティ規程|慶弔見舞金規程|出向者取扱規程|在宅勤務規程|就業規則|賃金規程|旅費規程) (第[0-9]+条)") | "\(.[0])_\(.[1]).md"];
-    def based: if $role == "" then [] else doc_art as $x
+    # The article text without the chunk header (title, scope, chapter, article heading lines).
+    def body: (.content.text | split("\n")) as $l | ([$l | to_entries[] | select(.value | startswith("### ")) | .key] | first) as $h
+      | if $h == null then .content.text else $l[($h + 1):] | join("\n") end;
+    def based: if $role == "" then []
+      elif $skip_named and (body | contains($role)) then []
+      else doc_art as $x
       | [($basis["\($x.d)\t\($x.a)"] // $basis["\($x.d)\t*"] // {})[$role] // empty] end;
     (.retrievalResults | map({key: file, value: .}) | from_entries) as $by
     | .retrievalResults as $r

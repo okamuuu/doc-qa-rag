@@ -38,7 +38,7 @@ experiment: ## experiments/questions.json の質問に RUNS 回（既定 3）答
 	LABEL=$(LABEL) RUNS=$(RUNS) K=$(K) JUDGE=$(JUDGE) MODEL=$(MODEL) ORACLE=$(ORACLE) MATERIAL_FILE=$(MATERIAL_FILE) experiments/run.sh $(PROMPT_FILE)
 
 retrieval: ## 回答は作らず検索だけを試し、根拠の条の順位と正解との差を experiments/results に書く（experiment と retrieval は LABEL=名前 で結果のファイル名に名前を足す。DEPTH=数 で調べる深さを変える。既定は 20、全部なら 100。MATERIAL=数 で上位の中身を書き出す。GLOSSARY=1 で用語集の規程の言葉を質問に足してから検索する。LINKS=1 で上位のチャンクに、つながっている条を足す）
-	LABEL=$(LABEL) DEPTH=$(DEPTH) MATERIAL=$(MATERIAL) GLOSSARY=$(GLOSSARY) LINKS=$(LINKS) LINKS_TOP=$(LINKS_TOP) experiments/retrieval.sh
+	LABEL=$(LABEL) DEPTH=$(DEPTH) MATERIAL=$(MATERIAL) GLOSSARY=$(GLOSSARY) LINKS=$(LINKS) LINKS_TOP=$(LINKS_TOP) LINKS_SKIP_NAMED=$(LINKS_SKIP_NAMED) experiments/retrieval.sh
 
 # The Lambda that CDK creates for autoDeleteObjects makes its own log group at run time,
 # outside the stack, so cdk destroy leaves it behind. Delete it here too.
