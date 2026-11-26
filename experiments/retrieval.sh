@@ -201,7 +201,8 @@ maybe_exclude() { # question, id
 chunk_count=$(retrieve "規程" 100 | jq '.retrievalResults | length')
 
 rows=$(mktemp)
-trap 'rm -f "$rows" "$queries" "$roles" "$excluded" "$links" "$categories"' EXIT
+material=$(mktemp)
+trap 'rm -f "$rows" "$queries" "$roles" "$excluded" "$links" "$categories" "$material"' EXIT
 
 jq -c '.[] | select(.source != null)' "$dir/questions.json" | while read -r q; do
   echo "retrieving $(jq -r '.id' <<<"$q")" >&2
@@ -218,10 +219,18 @@ jq -c '.[] | select(.source != null)' "$dir/questions.json" | while read -r q; d
   if [ -n "${FILTER:-}" ]; then
     printf '%s\t%s\t%s\n' "$(jq -r '.id' <<<"$q")" "$(jq -r '.question' <<<"$q")" "$role" >>"$roles"
   fi
-  search "$query" "$depth" | filter_role "${FILTER:+$role}" |
+  final=$(search "$query" "$depth" | filter_role "${FILTER:+$role}" |
     maybe_category "$(jq -r '.question' <<<"$q")" "$(jq -r '.id' <<<"$q")" |
     maybe_exclude "$(jq -r '.question' <<<"$q")" "$(jq -r '.id' <<<"$q")" |
-    maybe_links "$role" "$(jq -r '.id' <<<"$q")" | jq -c --argjson q "$q" '
+    maybe_links "$role" "$(jq -r '.id' <<<"$q")")
+  # MATERIAL=k writes each question's final top k chunks (what an answer model would be given)
+  # to <report>-material.jsonl, for experiments/answer.sh.
+  if [ -n "${MATERIAL:-}" ]; then
+    jq -c --argjson q "$q" --argjson k "$MATERIAL" '$q + {retrieved: [.retrievalResults[0:$k] | to_entries[]
+      | {rank: (.key + 1), score: .value.score, file: (.value.location.s3Location.uri | split("/")[-1]), text: .value.content.text}]}' \
+      <<<"$final" >>"$material"
+  fi
+  jq -c --argjson q "$q" '
     # "a.md 第2条 / 第9条 / b.md 第5条" -> [{file: "a.md", art: "第2条"}, ...]
     ($q.source | split(" / ") | reduce .[] as $p ({file: null, golds: []};
       ($p | capture("^(?:(?<f>\\S+\\.md) )?(?<a>第[0-9]+条)$")) as $c
@@ -243,7 +252,7 @@ jq -c '.[] | select(.source != null)' "$dir/questions.json" | while read -r q; d
     | ([$r[] | select(.gold | not) | .score] | max) as $ns
     | {id: $q.id, category: $q.category, source: $q.source, rank: $rank, all_rank: $all_rank,
        ranks: $ranks, top_score: $r[0].score, margin: (if $gs == null or $ns == null then null else $gs - $ns end),
-       top: $r[0:3]}' >>"$rows"
+       top: $r[0:3]}' <<<"$final" >>"$rows"
 done
 
 # LABEL (optional): see run.sh.
@@ -314,6 +323,9 @@ if [ -n "${LINKS:-}" ]; then
 fi
 if [ -n "${CATEGORY:-}" ]; then
   { printf 'id\treply\tcategories\n'; cat "$categories"; } >"${out%.md}-categories.tsv"
+fi
+if [ -n "${MATERIAL:-}" ]; then
+  cp "$material" "${out%.md}-material.jsonl"
 fi
 if [ -n "${FILTER:-}" ]; then
   { printf 'id\tquestion\trole\n'; cat "$roles"; } >"${out%.md}-roles.tsv"
