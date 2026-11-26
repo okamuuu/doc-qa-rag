@@ -40,9 +40,19 @@ ds_name=$(jq -r '.dataSource.name' <<<"$ds_json")
 prompt_file=${1:-$dir/prompts/base.txt}
 prompt_name=$(basename "$prompt_file" .txt)
 
+# ORACLE=1 measures generation alone: instead of Retrieve, each question gets exactly the chunks
+# of its source articles (questions.json "source"), in that order, built with the current
+# split-articles.sh. Questions without a source are skipped. Results go to a "-oracle" directory.
+oracle=${ORACLE:-}
+if [ -n "$oracle" ]; then
+  articles=$(mktemp -d)
+  trap 'rm -rf "$articles"' EXIT
+  "$dir/../infra/scripts/split-articles.sh" "$dir/../infra/sample-docs" "$articles" 2>/dev/null
+fi
+
 # LABEL (optional) names a variant that the data source name does not show, such as a change
 # in how documents are split. It is added to the directory name so results are not overwritten.
-out="$dir/results/$(date +%Y-%m-%d)-$ds_name${LABEL:+-$LABEL}-prompt-$prompt_name"
+out="$dir/results/$(date +%Y-%m-%d)-$ds_name${LABEL:+-$LABEL}${oracle:+-oracle}-prompt-$prompt_name"
 mkdir -p "$out"
 answers="$out/answers.jsonl"
 : >"$answers"
@@ -52,18 +62,29 @@ jq -n --arg ds "$ds_name" --arg model "$model" --arg prompt "prompts/$prompt_nam
   --argjson chunking "$(jq -c '.dataSource.vectorIngestionConfiguration.chunkingConfiguration' <<<"$ds_json")" \
   --arg embedding "$(jq -r '.knowledgeBase.knowledgeBaseConfiguration.vectorKnowledgeBaseConfiguration.embeddingModelArn | split("/")[-1]' <<<"$kb_json")" \
   '{date: (now | strftime("%Y-%m-%d")), data_source: $ds, chunking: $chunking, embedding: $embedding,
-    answer_model: $model, results_per_query: $k, temperature: $t, runs: $runs, prompt: $prompt, label: env.LABEL}' \
+    answer_model: $model, results_per_query: $k, temperature: $t, runs: $runs, prompt: $prompt, label: env.LABEL,
+    oracle: (env.ORACLE // "" | length > 0)}' \
   >"$out/settings.json"
 
 jq -c '.[]' "$dir/questions.json" | while read -r q; do
   id=$(jq -r '.id' <<<"$q")
   text=$(jq -r '.question' <<<"$q")
 
-  retrieved=$(aws bedrock-agent-runtime retrieve --knowledge-base-id "$kb" --region "$region" \
-    --retrieval-query "$(jq -nc --arg t "$text" '{text: $t}')" \
-    --retrieval-configuration "{\"vectorSearchConfiguration\":{\"numberOfResults\":$results_per_query}}" |
-    jq -c '[.retrievalResults | to_entries[] | {rank: (.key + 1), score: .value.score,
-      file: (.value.location.s3Location.uri | split("/")[-1]), text: .value.content.text}]')
+  if [ -n "$oracle" ]; then
+    [ "$(jq -r '.source' <<<"$q")" = null ] && continue
+    # "a.md 第2条 / 第9条 / b.md 第5条" -> a_第2条.md a_第9条.md b_第5条.md
+    files=$(jq -r '.source | split(" / ") | reduce .[] as $p ({file: null, out: []};
+      ($p | capture("^(?:(?<f>\\S+)\\.md )?(?<a>第[0-9]+条)$")) as $c
+      | ($c.f // .file) as $f | .file = $f | .out += ["\($f)_\($c.a).md"]) | .out[]' <<<"$q")
+    retrieved=$(for f in $files; do jq -n --arg f "$f" --rawfile t "$articles/$f" '{file: $f, text: $t}'; done |
+      jq -sc 'to_entries | map({rank: (.key + 1), score: null, file: .value.file, text: .value.text})')
+  else
+    retrieved=$(aws bedrock-agent-runtime retrieve --knowledge-base-id "$kb" --region "$region" \
+      --retrieval-query "$(jq -nc --arg t "$text" '{text: $t}')" \
+      --retrieval-configuration "{\"vectorSearchConfiguration\":{\"numberOfResults\":$results_per_query}}" |
+      jq -c '[.retrievalResults | to_entries[] | {rank: (.key + 1), score: .value.score,
+        file: (.value.location.s3Location.uri | split("/")[-1]), text: .value.content.text}]')
+  fi
 
   system=$(jq -rn --rawfile p "$prompt_file" --argjson r "$retrieved" '
     ($r | map("<検索結果 \(.rank)>\n\(.text)\n</検索結果 \(.rank)>") | join("\n\n")) as $s

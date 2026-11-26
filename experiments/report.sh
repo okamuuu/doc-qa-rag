@@ -63,6 +63,6 @@ jq -rs --slurpfile s "$out/settings.json" --slurpfile q "$(dirname "$0")/questio
       "**材料（回答のモデルに渡したチャンク）**",
       "",
       "| 順位 | 似ている度合い | チャンク | 先頭の 60 文字 |", "|---|---|---|---|",
-      (.lines[0].retrieved[] | "| \(.rank) | \(.score * 1000 | round / 1000) | \(.file) | \(.text | gsub("[\\n|]"; " ") | .[0:60]) |"),
+      (.lines[0].retrieved[] | "| \(.rank) | \(if .score == null then "-" else .score * 1000 | round / 1000 end) | \(.file) | \(.text | gsub("[\\n|]"; " ") | .[0:60]) |"),
       "")
 ' "$out/judged.jsonl"
