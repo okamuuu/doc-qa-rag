@@ -34,195 +34,16 @@ retrieve() { # query, number of results
     --retrieval-configuration "{\"vectorSearchConfiguration\":{\"numberOfResults\":$2}}"
 }
 
-# RERANK=1 reorders the retrieved results with a reranker model (Amazon Rerank 1.0) through
-# the Rerank API, called with the caller's credentials (the Knowledge Base role is not allowed
-# to rerank). Every retrieved result is reranked, and its score becomes the relevance score.
-rerank_model="arn:aws:bedrock:$region::foundation-model/amazon.rerank-v1:0"
-rerank() { # query; reads a Retrieve response on stdin and prints it reordered
-  local hits order
-  hits=$(cat)
-  order=$(aws bedrock-agent-runtime rerank --region "$region" --no-paginate \
-    --queries "$(jq -nc --arg t "$1" '[{type: "TEXT", textQuery: {text: $t}}]')" \
-    --sources "$(jq -c '.retrievalResults | map({type: "INLINE", inlineDocumentSource: {type: "TEXT", textDocument: {text: .content.text}}})' <<<"$hits")" \
-    --reranking-configuration "$(jq -nc --arg arn "$rerank_model" --argjson n "$(jq '.retrievalResults | length' <<<"$hits")" \
-      '{type: "BEDROCK_RERANKING_MODEL", bedrockRerankingConfiguration: {numberOfResults: $n, modelConfiguration: {modelArn: $arn}}}')" |
-    jq -c '.results')
-  jq -c --argjson o "$order" '.retrievalResults as $r | {retrievalResults: [$o[] | $r[.index] + {score: .relevanceScore}]}' <<<"$hits"
-}
-
-search() { # query, number of results
-  if [ -n "${RERANK:-}" ]; then retrieve "$1" "$2" | rerank "$1"; else retrieve "$1" "$2"; fi
-}
-
-# REWRITE=1 rewrites each question into the wording of the rules with an LLM (Claude Haiku 4.5,
-# temperature 0) and searches with the rewritten text. REWRITE_PROMPT picks the instruction
-# file (default prompts/rewrite.txt). The rewritten queries are written next to the report
-# (<report>-queries.tsv).
-rewrite_model=jp.anthropic.claude-haiku-4-5-20251001-v1:0
-rewrite_prompt=${REWRITE_PROMPT:-$dir/prompts/rewrite.txt}
-rewrite() { # question
-  aws bedrock-runtime converse --region "$region" --model-id "$rewrite_model" \
-    --system "$(jq -nc --rawfile s "$rewrite_prompt" '[{text: $s}]')" \
-    --messages "$(jq -nc --arg t "$1" '[{role: "user", content: [{text: $t}]}]')" \
-    --inference-config '{"temperature":0,"maxTokens":200}' \
-    --query 'output.message.content[0].text' --output text | head -1
-}
-queries=$(mktemp)
-
-# FILTER=1 drops, after the vector search, the chunks whose "related" metadata (employee types
-# the article is about; infra/scripts/applicability.tsv) does not include the employee type
-# named in the question. The type is read from the question's words only; a question that
-# names none is not filtered. The type used per question is written next to the report
-# (<report>-roles.tsv).
-role_of() { # question -> employee type or empty
-  case "$1" in
-    *パート* | *アルバイト*) echo パートタイマー ;;
-    *契約社員*) echo 契約社員 ;;
-    *出向*) echo 出向者 ;;
-    *正社員*) echo 正社員 ;;
-    *) echo "" ;;
-  esac
-}
-filter_role() { # employee type; reads a Retrieve response on stdin
-  jq -c --arg role "$1" 'if $role == "" then . else
-    .retrievalResults |= map(select((.metadata.related // []) | map(gsub("\""; "")) | index($role))) end'
-}
-roles=$(mktemp)
-
-# EXCLUDE=1 shows the top EXCLUDE_TOP (default 30) results of the vector search, with their
-# chunk text, to an LLM (Claude Haiku 4.5, temperature 0, prompts/exclude.txt) and drops the
-# ones it names as clearly unrelated to the question. The order of the rest is kept, so the
-# results below are moved up. What was dropped per question is written next to the report
-# (<report>-excluded.tsv).
-exclude_top=${EXCLUDE_TOP:-30}
-exclude_model=jp.anthropic.claude-haiku-4-5-20251001-v1:0
-excluded=$(mktemp)
-exclude() { # question, id; reads a Retrieve response on stdin and prints it without the dropped
-  local hits user reply drop
-  hits=$(cat)
-  user=$(jq -r --arg q "$1" --argjson n "$exclude_top" '
-    "質問：\($q)\n\n" + ([.retrievalResults[0:$n] | to_entries[] | "<条 \(.key + 1)>\n\(.value.content.text)\n</条 \(.key + 1)>"] | join("\n\n"))' <<<"$hits")
-  reply=$(aws bedrock-runtime converse --region "$region" --model-id "$exclude_model" \
-    --system "$(jq -nc --rawfile s "$dir/prompts/exclude.txt" '[{text: $s}]')" \
-    --messages "$(jq -nc --arg t "$user" '[{role: "user", content: [{text: $t}]}]')" \
-    --inference-config '{"temperature":0,"maxTokens":200}' \
-    --query 'output.message.content[0].text' --output text)
-  # Numbers in the reply that point into the shown results (1-based).
-  drop=$(jq -nc --arg r "$reply" --argjson n "$exclude_top" '[$r | scan("[0-9]+") | tonumber | select(. >= 1 and . <= $n)] | unique')
-  jq -r --arg id "$2" --arg reply "$reply" --argjson d "$drop" \
-    '"\($id)\t\($reply | gsub("[\\t\\n]"; " "))\t\([.retrievalResults | to_entries[] | select((.key + 1) as $k | $d | index($k)) | .value.location.s3Location.uri | split("/")[-1]] | join(","))"' \
-    <<<"$hits" >>"$excluded"
-  jq -c --argjson d "$drop" '
-    .retrievalResults as $r
-    | .excludedResults = (.excludedResults // []) + [$r | to_entries[] | select((.key + 1) as $k | $d | index($k)) | .value]
-    | .retrievalResults = [$r | to_entries[] | select((.key + 1) as $k | $d | index($k) | not) | .value]' <<<"$hits"
-}
-
-# CATEGORY=1 asks an LLM (Claude Haiku 4.5, temperature 0, prompts/category.txt) which topic
-# categories the question is about, and after the vector search drops the chunks whose
-# "categories" metadata (infra/scripts/categories.tsv) shares none of them. A question with no
-# recognized category is not filtered. Dropped chunks are kept aside, so LINKS can still add
-# them back. The categories per question are written to <report>-categories.tsv.
-category_model=jp.anthropic.claude-haiku-4-5-20251001-v1:0
-category_names='["働き方","休暇・休業","賃金・手当","出張・経費","慶弔","情報セキュリティ","雇用・契約"]'
-categories=$(mktemp)
-categories_of() { # question, id -> JSON array of category names
-  local reply cats
-  reply=$(aws bedrock-runtime converse --region "$region" --model-id "$category_model" \
-    --system "$(jq -nc --rawfile s "$dir/prompts/category.txt" '[{text: $s}]')" \
-    --messages "$(jq -nc --arg t "$1" '[{role: "user", content: [{text: $t}]}]')" \
-    --inference-config '{"temperature":0,"maxTokens":100}' \
-    --query 'output.message.content[0].text' --output text)
-  cats=$(jq -nc --arg r "$reply" --argjson names "$category_names" '[$names[] | select(. as $n | $r | contains($n))]')
-  printf '%s\t%s\t%s\n' "$2" "$(tr '\t\n' '  ' <<<"$reply")" "$(jq -r 'join(",")' <<<"$cats")" >>"$categories"
-  echo "$cats"
-}
-filter_category() { # JSON array of categories; reads a Retrieve response on stdin
-  jq -c --argjson cats "$1" 'if ($cats | length) == 0 then . else
-    def has: (.metadata.categories // []) | map(gsub("\""; "")) | any(. as $c | $cats | index($c));
-    .retrievalResults as $r
-    | .excludedResults = (.excludedResults // []) + [$r[] | select(has | not)]
-    | .retrievalResults = [$r[] | select(has)] end'
-}
-maybe_category() { # question, id
-  if [ -n "${CATEGORY:-}" ]; then filter_category "$(categories_of "$1" "$2")"; else cat; fi
-}
-
-# GLOSSARY=1 appends to the query the rule terms (experiments/glossary.tsv) whose everyday words
-# appear in the question, e.g. "パートが残業したら時給は上がる？ 時間外勤務手当". The question
-# itself is kept. The expanded queries are written to <report>-queries.tsv.
-glossary=$(awk -F'\t' 'NR > 1 { print $1 "\t" $2 }' "$dir/glossary.tsv" |
-  jq -R -s -c 'split("\n") | map(select(. != "") | split("\t") | {term: .[0], words: (.[1] | split(","))})')
-expand_query() { # question -> question plus matching rule terms
-  jq -r -n --arg q "$1" --argjson g "$glossary" '
-    [$g[] | select(.words | any(. as $w | $q | contains($w))) | .term] as $t
-    | if ($t | length) == 0 then $q else "\($q) \($t | join(" "))" end'
-}
-
-# LINKS=1 adds, right after each of the top LINKS_TOP (default 5) results, the articles linked to
-# it, wherever they rank: (1) articles its text refers to by name ("就業規則 第5条"), and (2) for
-# a question naming an employee type, the article that makes it apply to that type (the "basis"
-# column of infra/scripts/applicability.tsv, e.g. 賃金規程 第2条 for 賃金規程 第8条 and a
-# part-timer). Articles dropped by EXCLUDE can come back this way. What was added per question
-# is written to <report>-links.tsv.
-links_top=${LINKS_TOP:-5}
-basis=$(awk -F'\t' 'NR > 1 && $5 != "-" { print $1 "\t" $2 "\t" $5 }' "$dir/../infra/scripts/applicability.tsv" |
-  jq -R -s -c 'split("\n") | map(select(. != "") | split("\t")) | map({key: "\(.[0])\t\(.[1])",
-    value: (.[2] | split(";") | map(split(":") | {key: .[0], value: (.[1] | sub(" "; "_") + ".md")}) | from_entries)}) | from_entries')
-links=$(mktemp)
-add_links() { # employee type, id; reads a Retrieve response on stdin
-  local out
-  out=$(jq -c --arg role "$1" --argjson basis "$basis" --argjson n "$links_top" '
-    def file: .location.s3Location.uri | split("/")[-1];
-    def doc_art: file | capture("^(?<d>.+)_(?<a>第[0-9]+条)\\.md$");
-    def refs: [.content.text | scan("(パートタイマー就業規則|契約社員就業規則|育児・介護休業規程|情報セキュリティ規程|慶弔見舞金規程|出向者取扱規程|在宅勤務規程|就業規則|賃金規程|旅費規程) (第[0-9]+条)") | "\(.[0])_\(.[1]).md"];
-    def based: if $role == "" then [] else doc_art as $x
-      | [($basis["\($x.d)\t\($x.a)"] // $basis["\($x.d)\t*"] // {})[$role] // empty] end;
-    (.retrievalResults + (.excludedResults // [])) as $pool
-    | ($pool | map({key: file, value: .}) | from_entries) as $by
-    | .retrievalResults as $r
-    | ($r[0:$n] | map(file)) as $top
-    | (reduce ($r[0:$n][]) as $c ({out: [], seen: $top, added: []};
-        ([$c | refs[], based[]] | map(select(. as $f | $by[$f] != null))) as $l
-        | .out += [$c]
-        | reduce $l[] as $f (.; if (.seen | index($f)) then . else .out += [$by[$f]] | .seen += [$f] | .added += [$f] end))) as $acc
-    | {retrievalResults: ($acc.out + [$r[$n:][] | select(file as $f | $acc.added | index($f) | not)]), added: $acc.added}')
-  jq -r --arg id "$2" '"\($id)\t\(.added | join(","))"' <<<"$out" >>"$links"
-  jq -c '{retrievalResults}' <<<"$out"
-}
-maybe_links() { # employee type, id
-  if [ -n "${LINKS:-}" ]; then add_links "$1" "$2"; else cat; fi
-}
-maybe_exclude() { # question, id
-  if [ -n "${EXCLUDE:-}" ]; then exclude "$1" "$2"; else cat; fi
-}
-
 # Retrieve returns at most 100 results, so this counts all chunks while there are fewer than 100.
 chunk_count=$(retrieve "規程" 100 | jq '.retrievalResults | length')
 
 rows=$(mktemp)
 material=$(mktemp)
-trap 'rm -f "$rows" "$queries" "$roles" "$excluded" "$links" "$categories" "$material"' EXIT
+trap 'rm -f "$rows" "$material"' EXIT
 
 jq -c '.[] | select(.source != null)' "$dir/questions.json" | while read -r q; do
   echo "retrieving $(jq -r '.id' <<<"$q")" >&2
-  query=$(jq -r '.question' <<<"$q")
-  if [ -n "${REWRITE:-}" ]; then
-    query=$(rewrite "$query")
-    printf '%s\t%s\t%s\n' "$(jq -r '.id' <<<"$q")" "$(jq -r '.question' <<<"$q")" "$query" >>"$queries"
-  elif [ -n "${GLOSSARY:-}" ]; then
-    query=$(expand_query "$query")
-    printf '%s\t%s\t%s\n' "$(jq -r '.id' <<<"$q")" "$(jq -r '.question' <<<"$q")" "$query" >>"$queries"
-  fi
-  # The employee type named in the question: used by FILTER (drop unrelated chunks) and LINKS.
-  role=$(role_of "$(jq -r '.question' <<<"$q")")
-  if [ -n "${FILTER:-}" ]; then
-    printf '%s\t%s\t%s\n' "$(jq -r '.id' <<<"$q")" "$(jq -r '.question' <<<"$q")" "$role" >>"$roles"
-  fi
-  final=$(search "$query" "$depth" | filter_role "${FILTER:+$role}" |
-    maybe_category "$(jq -r '.question' <<<"$q")" "$(jq -r '.id' <<<"$q")" |
-    maybe_exclude "$(jq -r '.question' <<<"$q")" "$(jq -r '.id' <<<"$q")" |
-    maybe_links "$role" "$(jq -r '.id' <<<"$q")")
+  final=$(retrieve "$(jq -r '.question' <<<"$q")" "$depth")
   # MATERIAL=k writes each question's final top k chunks (what an answer model would be given)
   # to <report>-material.jsonl, for experiments/answer.sh.
   if [ -n "${MATERIAL:-}" ]; then
@@ -315,23 +136,8 @@ jq -rs --arg ds "$ds_name" --arg date "$(date +%Y-%m-%d)" --argjson chunks "$chu
     (.[] | "| \(.id) | \(.category) | \(.ranks | map(. // "-" | tostring) | join(", ")) | \(if .margin == null then "-" else (.margin | r3) end) | \(.top[0].file) |")
 ' "$rows" >"$out"
 
-if [ -n "${REWRITE:-}" ] || [ -n "${GLOSSARY:-}" ]; then
-  { printf 'id\tquestion\trewritten\n'; cat "$queries"; } >"${out%.md}-queries.tsv"
-fi
-if [ -n "${LINKS:-}" ]; then
-  { printf 'id\tadded\n'; cat "$links"; } >"${out%.md}-links.tsv"
-fi
-if [ -n "${CATEGORY:-}" ]; then
-  { printf 'id\treply\tcategories\n'; cat "$categories"; } >"${out%.md}-categories.tsv"
-fi
 if [ -n "${MATERIAL:-}" ]; then
   cp "$material" "${out%.md}-material.jsonl"
-fi
-if [ -n "${FILTER:-}" ]; then
-  { printf 'id\tquestion\trole\n'; cat "$roles"; } >"${out%.md}-roles.tsv"
-fi
-if [ -n "${EXCLUDE:-}" ]; then
-  { printf 'id\treply\texcluded\n'; cat "$excluded"; } >"${out%.md}-excluded.tsv"
 fi
 
 echo "wrote $out" >&2

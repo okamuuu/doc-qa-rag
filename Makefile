@@ -37,8 +37,8 @@ sync: ## ベクトル化：文書のバケットのチャンクを Knowledge Bas
 experiment: ## experiments/questions.json の質問に RUNS 回（既定 3）答えさせて採点し、結果を experiments/results に書く（PROMPT_FILE=ファイル でプロンプトを変える。既定は experiments/prompts/base.txt。K=数 で回答のモデルに渡すチャンクの数を変える。既定は 5。JUDGE=claude で Claude Code に採点させる。既定は bedrock。MODEL=モデルID で回答のモデルを変える。既定は Haiku 4.5。ORACLE=1 で検索を使わず、根拠の条のチャンクだけを渡す）
 	LABEL=$(LABEL) RUNS=$(RUNS) K=$(K) JUDGE=$(JUDGE) MODEL=$(MODEL) ORACLE=$(ORACLE) experiments/run.sh $(PROMPT_FILE)
 
-retrieval: ## 回答は作らず検索だけを試し、根拠の条の順位と正解との差を experiments/results に書く（experiment と retrieval は LABEL=名前 で結果のファイル名に名前を足す。RERANK=1 で取った件数を Amazon Rerank 1.0 で並べ替えてから数える。DEPTH=数 で調べる深さを変える。既定は 20、全部なら 100。REWRITE=1 で質問を規程の言葉に言い換えてから検索する）
-	LABEL=$(LABEL) RERANK=$(RERANK) DEPTH=$(DEPTH) REWRITE=$(REWRITE) REWRITE_PROMPT=$(REWRITE_PROMPT) FILTER=$(FILTER) EXCLUDE=$(EXCLUDE) EXCLUDE_TOP=$(EXCLUDE_TOP) GLOSSARY=$(GLOSSARY) LINKS=$(LINKS) LINKS_TOP=$(LINKS_TOP) CATEGORY=$(CATEGORY) MATERIAL=$(MATERIAL) experiments/retrieval.sh
+retrieval: ## 回答は作らず検索だけを試し、根拠の条の順位と正解との差を experiments/results に書く（experiment と retrieval は LABEL=名前 で結果のファイル名に名前を足す。DEPTH=数 で調べる深さを変える。既定は 20、全部なら 100。MATERIAL=数 で上位の中身を書き出す）
+	LABEL=$(LABEL) DEPTH=$(DEPTH) MATERIAL=$(MATERIAL) experiments/retrieval.sh
 
 # The Lambda that CDK creates for autoDeleteObjects makes its own log group at run time,
 # outside the stack, so cdk destroy leaves it behind. Delete it here too.

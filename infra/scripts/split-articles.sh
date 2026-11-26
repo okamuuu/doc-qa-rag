@@ -13,15 +13,13 @@
 # the article says something about (who it applies to, or who it excludes). The row for the
 # article is used, or else the document's "*" row. The table is made by reading the rules,
 # following references such as "この規則に定めのないことは、就業規則の定めによる".
-# With TARGET_HEADER=1 as well, the second line is "対象：<target>" instead of the scope
-# sentence (cycle 009).
 #
 # The output is named <document>_第N条.md. Used with the data source chunking set to NONE,
 # so one file becomes one chunk.
 set -euo pipefail
 
 # With a category table as well (fourth argument, TSV: document, article or "*", categories), the
-# metadata also gets a "categories" string list: the topics the article is about (cycle 015).
+# metadata also gets a "categories" string list: the topics the article is about.
 src=${1:?usage: split-articles.sh <src dir> <out dir> [applicability.tsv [categories.tsv]]}
 out=${2:?usage: split-articles.sh <src dir> <out dir> [applicability.tsv [categories.tsv]]}
 table=${3:-}
@@ -33,7 +31,7 @@ mkdir -p "$out"
 for f in "$src"/*.md; do
   base=$(basename "$f" .md)
   # The file is read twice: the first pass finds the scope sentence, the second writes articles.
-  awk -v out="$out" -v base="$base" -v table="$table" -v cattable="$cattable" -v target_header="${TARGET_HEADER:-}" '
+  awk -v out="$out" -v base="$base" -v table="$table" -v cattable="$cattable" '
     BEGIN {
       if (table != "") {
         while ((getline line < table) > 0) {
@@ -74,8 +72,7 @@ for f in "$src"/*.md; do
         printf "{\"metadataAttributes\": {%s}}\n", attrs > meta
         close(meta)
       }
-      if (table != "" && target_header != "") printf "対象：%s\n", t > path
-      else if (scope != "") printf "適用範囲：%s\n", scope > path
+      if (scope != "") printf "適用範囲：%s\n", scope > path
       if (art_chapter != "") printf "%s\n", art_chapter > path
       printf "%s\n%s", art, body > path
       close(path)
