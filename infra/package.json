@@ -8,7 +8,7 @@
     "test": "jest",
     "cdk": "cdk",
     "sync": "scripts/sync.sh",
-    "split": "scripts/split-articles.sh sample-docs build/articles",
+    "split": "scripts/split-articles.sh sample-docs build/articles scripts/applicability.tsv",
     "upload": "npm run split && bucket=$(aws cloudformation describe-stacks --stack-name DocQaRag --region ap-northeast-1 --query \"Stacks[0].Outputs[?OutputKey=='DocsBucketName'].OutputValue\" --output text) && test -n \"$bucket\" && aws s3 sync build/articles \"s3://$bucket\" --delete --region ap-northeast-1"
   },
   "devDependencies": {

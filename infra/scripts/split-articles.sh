@@ -8,12 +8,18 @@
 #   ### 第N条（見出し）
 #   <article body>
 #
+# With an applicability table (third argument, TSV: document, article or "*", target), the
+# second line is instead "対象：<target>", taken from the row for the article, or else the
+# document's "*" row. The table says, article by article, who the article applies to after
+# following references such as "この規則に定めのないことは、就業規則の定めによる".
+#
 # The output is named <document>_第N条.md. Used with the data source chunking set to NONE,
 # so one file becomes one chunk.
 set -euo pipefail
 
-src=${1:?usage: split-articles.sh <src dir> <out dir>}
-out=${2:?usage: split-articles.sh <src dir> <out dir>}
+src=${1:?usage: split-articles.sh <src dir> <out dir> [applicability.tsv]}
+out=${2:?usage: split-articles.sh <src dir> <out dir> [applicability.tsv]}
+table=${3:-}
 
 rm -rf "$out"
 mkdir -p "$out"
@@ -21,12 +27,26 @@ mkdir -p "$out"
 for f in "$src"/*.md; do
   base=$(basename "$f" .md)
   # The file is read twice: the first pass finds the scope sentence, the second writes articles.
-  awk -v out="$out" -v base="$base" '
+  awk -v out="$out" -v base="$base" -v table="$table" '
+    BEGIN {
+      if (table != "") {
+        while ((getline line < table) > 0) {
+          split(line, c, "\t")
+          if (c[1] != "document") target[c[1] "\t" c[2]] = c[3]
+        }
+        close(table)
+      }
+    }
     function flush() {
       if (art == "") return
       path = out "/" base "_" num ".md"
       printf "# %s\n", title > path
-      if (scope != "") printf "適用範囲：%s\n", scope > path
+      if (table != "") {
+        t = target[base "\t" num]
+        if (t == "") t = target[base "\t*"]
+        if (t == "") { print "no applicability row for " base " " num > "/dev/stderr"; exit 1 }
+        printf "対象：%s\n", t > path
+      } else if (scope != "") printf "適用範囲：%s\n", scope > path
       if (art_chapter != "") printf "%s\n", art_chapter > path
       printf "%s\n%s", art, body > path
       close(path)
