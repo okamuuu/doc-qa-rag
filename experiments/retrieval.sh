@@ -9,7 +9,9 @@ set -euo pipefail
 
 region=ap-northeast-1
 stack=DocQaRag
-depth=20 # how many results to fetch per question, to find the gold rank beyond the top 5
+# How many results to fetch per question, to find the gold rank beyond the top 5. DEPTH=100
+# fetches every chunk (there are fewer than 100), so every gold article gets a rank.
+depth=${DEPTH:-20}
 dir=$(cd "$(dirname "$0")" && pwd)
 
 output() {
@@ -52,15 +54,33 @@ search() { # query, number of results
   if [ -n "${RERANK:-}" ]; then retrieve "$1" "$2" | rerank "$1"; else retrieve "$1" "$2"; fi
 }
 
+# REWRITE=1 rewrites each question into the wording of the rules with an LLM (Claude Haiku 4.5,
+# temperature 0, prompts/rewrite.txt) and searches with the rewritten text. The rewritten
+# queries are written next to the report (<report>-queries.tsv).
+rewrite_model=jp.anthropic.claude-haiku-4-5-20251001-v1:0
+rewrite() { # question
+  aws bedrock-runtime converse --region "$region" --model-id "$rewrite_model" \
+    --system "$(jq -nc --rawfile s "$dir/prompts/rewrite.txt" '[{text: $s}]')" \
+    --messages "$(jq -nc --arg t "$1" '[{role: "user", content: [{text: $t}]}]')" \
+    --inference-config '{"temperature":0,"maxTokens":200}' \
+    --query 'output.message.content[0].text' --output text | head -1
+}
+queries=$(mktemp)
+
 # Retrieve returns at most 100 results, so this counts all chunks while there are fewer than 100.
 chunk_count=$(retrieve "規程" 100 | jq '.retrievalResults | length')
 
 rows=$(mktemp)
-trap 'rm -f "$rows"' EXIT
+trap 'rm -f "$rows" "$queries"' EXIT
 
 jq -c '.[] | select(.source != null)' "$dir/questions.json" | while read -r q; do
   echo "retrieving $(jq -r '.id' <<<"$q")" >&2
-  search "$(jq -r '.question' <<<"$q")" "$depth" | jq -c --argjson q "$q" '
+  query=$(jq -r '.question' <<<"$q")
+  if [ -n "${REWRITE:-}" ]; then
+    query=$(rewrite "$query")
+    printf '%s\t%s\t%s\n' "$(jq -r '.id' <<<"$q")" "$(jq -r '.question' <<<"$q")" "$query" >>"$queries"
+  fi
+  search "$query" "$depth" | jq -c --argjson q "$q" '
     # "a.md 第2条 / 第9条 / b.md 第5条" -> [{file: "a.md", art: "第2条"}, ...]
     ($q.source | split(" / ") | reduce .[] as $p ({file: null, golds: []};
       ($p | capture("^(?:(?<f>\\S+\\.md) )?(?<a>第[0-9]+条)$")) as $c
@@ -99,6 +119,16 @@ jq -rs --arg ds "$ds_name" --arg date "$(date +%Y-%m-%d)" --argjson chunks "$chu
     "",
     "正解は根拠の条（questions.json の `source`）。そのファイルのチャンクで、条の見出し「第N条（」を含むものを正解とみなす。答えが文書にない質問は数えない。",
     "",
+    "## 0. 根拠の条が全部そろうまでに要る件数",
+    "",
+    "質問ごとに、根拠の条が全部見つかるまでに、検索で上から何件取る必要があるか。すべての質問で全部そろうのに要る件数は、その最大。",
+    "",
+    "すべての質問で全部そろうのに要る件数：**\(if any(.[]; .all_rank == null) then "\($depth) より多い" else (map(.all_rank) | max) end)**（調べた深さ \($depth) 件）",
+    "",
+    "| 質問 | 要る件数 |", "|---|---|",
+    (sort_by(-(.all_rank // 1000)) | .[] | select(.all_rank == null or .all_rank > 5)
+      | "| \(.id) | \(.all_rank // "\($depth) より多い") |"),
+    "",
     "## 1. 上位 k 件に正解が入る割合",
     "",
     "「どれか 1 つ」は、根拠の条のどれか 1 つが入った質問。「全部」は、根拠の条がすべて入った質問（根拠が 1 つの質問では同じ）。",
@@ -134,5 +164,9 @@ jq -rs --arg ds "$ds_name" --arg date "$(date +%Y-%m-%d)" --argjson chunks "$chu
     "| 質問 | 種類 | 条ごとの順位 | 正解との差 | 1 位の文書 |", "|---|---|---|---|---|",
     (.[] | "| \(.id) | \(.category) | \(.ranks | map(. // "-" | tostring) | join(", ")) | \(if .margin == null then "-" else (.margin | r3) end) | \(.top[0].file) |")
 ' "$rows" >"$out"
+
+if [ -n "${REWRITE:-}" ]; then
+  { printf 'id\tquestion\trewritten\n'; cat "$queries"; } >"${out%.md}-queries.tsv"
+fi
 
 echo "wrote $out" >&2
