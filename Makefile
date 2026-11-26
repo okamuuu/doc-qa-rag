@@ -38,7 +38,7 @@ experiment: ## experiments/questions.json の質問に RUNS 回（既定 3）答
 	LABEL=$(LABEL) RUNS=$(RUNS) K=$(K) JUDGE=$(JUDGE) MODEL=$(MODEL) ORACLE=$(ORACLE) experiments/run.sh $(PROMPT_FILE)
 
 retrieval: ## 回答は作らず検索だけを試し、根拠の条の順位と正解との差を experiments/results に書く（experiment と retrieval は LABEL=名前 で結果のファイル名に名前を足す。RERANK=1 で取った件数を Amazon Rerank 1.0 で並べ替えてから数える。DEPTH=数 で調べる深さを変える。既定は 20、全部なら 100。REWRITE=1 で質問を規程の言葉に言い換えてから検索する）
-	LABEL=$(LABEL) RERANK=$(RERANK) DEPTH=$(DEPTH) REWRITE=$(REWRITE) experiments/retrieval.sh
+	LABEL=$(LABEL) RERANK=$(RERANK) DEPTH=$(DEPTH) REWRITE=$(REWRITE) REWRITE_PROMPT=$(REWRITE_PROMPT) experiments/retrieval.sh
 
 # The Lambda that CDK creates for autoDeleteObjects makes its own log group at run time,
 # outside the stack, so cdk destroy leaves it behind. Delete it here too.

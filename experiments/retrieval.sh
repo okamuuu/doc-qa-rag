@@ -55,12 +55,14 @@ search() { # query, number of results
 }
 
 # REWRITE=1 rewrites each question into the wording of the rules with an LLM (Claude Haiku 4.5,
-# temperature 0, prompts/rewrite.txt) and searches with the rewritten text. The rewritten
-# queries are written next to the report (<report>-queries.tsv).
+# temperature 0) and searches with the rewritten text. REWRITE_PROMPT picks the instruction
+# file (default prompts/rewrite.txt). The rewritten queries are written next to the report
+# (<report>-queries.tsv).
 rewrite_model=jp.anthropic.claude-haiku-4-5-20251001-v1:0
+rewrite_prompt=${REWRITE_PROMPT:-$dir/prompts/rewrite.txt}
 rewrite() { # question
   aws bedrock-runtime converse --region "$region" --model-id "$rewrite_model" \
-    --system "$(jq -nc --rawfile s "$dir/prompts/rewrite.txt" '[{text: $s}]')" \
+    --system "$(jq -nc --rawfile s "$rewrite_prompt" '[{text: $s}]')" \
     --messages "$(jq -nc --arg t "$1" '[{role: "user", content: [{text: $t}]}]')" \
     --inference-config '{"temperature":0,"maxTokens":200}' \
     --query 'output.message.content[0].text' --output text | head -1
