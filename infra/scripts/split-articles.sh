@@ -20,9 +20,12 @@
 # so one file becomes one chunk.
 set -euo pipefail
 
-src=${1:?usage: split-articles.sh <src dir> <out dir> [applicability.tsv]}
-out=${2:?usage: split-articles.sh <src dir> <out dir> [applicability.tsv]}
+# With a category table as well (fourth argument, TSV: document, article or "*", categories), the
+# metadata also gets a "categories" string list: the topics the article is about (cycle 015).
+src=${1:?usage: split-articles.sh <src dir> <out dir> [applicability.tsv [categories.tsv]]}
+out=${2:?usage: split-articles.sh <src dir> <out dir> [applicability.tsv [categories.tsv]]}
 table=${3:-}
+cattable=${4:-}
 
 rm -rf "$out"
 mkdir -p "$out"
@@ -30,7 +33,7 @@ mkdir -p "$out"
 for f in "$src"/*.md; do
   base=$(basename "$f" .md)
   # The file is read twice: the first pass finds the scope sentence, the second writes articles.
-  awk -v out="$out" -v base="$base" -v table="$table" -v target_header="${TARGET_HEADER:-}" '
+  awk -v out="$out" -v base="$base" -v table="$table" -v cattable="$cattable" -v target_header="${TARGET_HEADER:-}" '
     BEGIN {
       if (table != "") {
         while ((getline line < table) > 0) {
@@ -39,8 +42,20 @@ for f in "$src"/*.md; do
         }
         close(table)
       }
+      if (cattable != "") {
+        while ((getline line < cattable) > 0) {
+          split(line, c, "\t")
+          if (c[1] != "document") cats[c[1] "\t" c[2]] = c[3]
+        }
+        close(cattable)
+      }
     }
     function lookup(m, k) { return (k in m) ? m[k] : m[base "\t*"] }
+    function strlist(s,    n, parts, i, l) {
+      n = split(s, parts, ","); l = ""
+      for (i = 1; i <= n; i++) l = l (i > 1 ? ", " : "") "\"" parts[i] "\""
+      return l
+    }
     function flush() {
       if (art == "") return
       path = out "/" base "_" num ".md"
@@ -49,11 +64,14 @@ for f in "$src"/*.md; do
         k = base "\t" num
         t = lookup(target, k); r = lookup(related, k)
         if (t == "" || r == "") { print "no applicability row for " base " " num > "/dev/stderr"; exit 1 }
-        n = split(r, roles, ",")
-        list = ""
-        for (i = 1; i <= n; i++) list = list (i > 1 ? ", " : "") "\"" roles[i] "\""
         meta = path ".metadata.json"
-        printf "{\"metadataAttributes\": {\"related\": {\"value\": {\"type\": \"STRING_LIST\", \"stringListValue\": [%s]}, \"includeForEmbedding\": false}}}\n", list > meta
+        attrs = sprintf("\"related\": {\"value\": {\"type\": \"STRING_LIST\", \"stringListValue\": [%s]}, \"includeForEmbedding\": false}", strlist(r))
+        if (cattable != "") {
+          cs = lookup(cats, k)
+          if (cs == "") { print "no category row for " base " " num > "/dev/stderr"; exit 1 }
+          attrs = attrs sprintf(", \"categories\": {\"value\": {\"type\": \"STRING_LIST\", \"stringListValue\": [%s]}, \"includeForEmbedding\": false}", strlist(cs))
+        }
+        printf "{\"metadataAttributes\": {%s}}\n", attrs > meta
         close(meta)
       }
       if (table != "" && target_header != "") printf "対象：%s\n", t > path

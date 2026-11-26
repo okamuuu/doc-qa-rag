@@ -114,8 +114,38 @@ exclude() { # question, id; reads a Retrieve response on stdin and prints it wit
     <<<"$hits" >>"$excluded"
   jq -c --argjson d "$drop" '
     .retrievalResults as $r
-    | .excludedResults = [$r | to_entries[] | select((.key + 1) as $k | $d | index($k)) | .value]
+    | .excludedResults = (.excludedResults // []) + [$r | to_entries[] | select((.key + 1) as $k | $d | index($k)) | .value]
     | .retrievalResults = [$r | to_entries[] | select((.key + 1) as $k | $d | index($k) | not) | .value]' <<<"$hits"
+}
+
+# CATEGORY=1 asks an LLM (Claude Haiku 4.5, temperature 0, prompts/category.txt) which topic
+# categories the question is about, and after the vector search drops the chunks whose
+# "categories" metadata (infra/scripts/categories.tsv) shares none of them. A question with no
+# recognized category is not filtered. Dropped chunks are kept aside, so LINKS can still add
+# them back. The categories per question are written to <report>-categories.tsv.
+category_model=jp.anthropic.claude-haiku-4-5-20251001-v1:0
+category_names='["働き方","休暇・休業","賃金・手当","出張・経費","慶弔","情報セキュリティ","雇用・契約"]'
+categories=$(mktemp)
+categories_of() { # question, id -> JSON array of category names
+  local reply cats
+  reply=$(aws bedrock-runtime converse --region "$region" --model-id "$category_model" \
+    --system "$(jq -nc --rawfile s "$dir/prompts/category.txt" '[{text: $s}]')" \
+    --messages "$(jq -nc --arg t "$1" '[{role: "user", content: [{text: $t}]}]')" \
+    --inference-config '{"temperature":0,"maxTokens":100}' \
+    --query 'output.message.content[0].text' --output text)
+  cats=$(jq -nc --arg r "$reply" --argjson names "$category_names" '[$names[] | select(. as $n | $r | contains($n))]')
+  printf '%s\t%s\t%s\n' "$2" "$(tr '\t\n' '  ' <<<"$reply")" "$(jq -r 'join(",")' <<<"$cats")" >>"$categories"
+  echo "$cats"
+}
+filter_category() { # JSON array of categories; reads a Retrieve response on stdin
+  jq -c --argjson cats "$1" 'if ($cats | length) == 0 then . else
+    def has: (.metadata.categories // []) | map(gsub("\""; "")) | any(. as $c | $cats | index($c));
+    .retrievalResults as $r
+    | .excludedResults = (.excludedResults // []) + [$r[] | select(has | not)]
+    | .retrievalResults = [$r[] | select(has)] end'
+}
+maybe_category() { # question, id
+  if [ -n "${CATEGORY:-}" ]; then filter_category "$(categories_of "$1" "$2")"; else cat; fi
 }
 
 # GLOSSARY=1 appends to the query the rule terms (experiments/glossary.tsv) whose everyday words
@@ -171,7 +201,7 @@ maybe_exclude() { # question, id
 chunk_count=$(retrieve "規程" 100 | jq '.retrievalResults | length')
 
 rows=$(mktemp)
-trap 'rm -f "$rows" "$queries" "$roles" "$excluded" "$links"' EXIT
+trap 'rm -f "$rows" "$queries" "$roles" "$excluded" "$links" "$categories"' EXIT
 
 jq -c '.[] | select(.source != null)' "$dir/questions.json" | while read -r q; do
   echo "retrieving $(jq -r '.id' <<<"$q")" >&2
@@ -189,6 +219,7 @@ jq -c '.[] | select(.source != null)' "$dir/questions.json" | while read -r q; d
     printf '%s\t%s\t%s\n' "$(jq -r '.id' <<<"$q")" "$(jq -r '.question' <<<"$q")" "$role" >>"$roles"
   fi
   search "$query" "$depth" | filter_role "${FILTER:+$role}" |
+    maybe_category "$(jq -r '.question' <<<"$q")" "$(jq -r '.id' <<<"$q")" |
     maybe_exclude "$(jq -r '.question' <<<"$q")" "$(jq -r '.id' <<<"$q")" |
     maybe_links "$role" "$(jq -r '.id' <<<"$q")" | jq -c --argjson q "$q" '
     # "a.md 第2条 / 第9条 / b.md 第5条" -> [{file: "a.md", art: "第2条"}, ...]
@@ -280,6 +311,9 @@ if [ -n "${REWRITE:-}" ] || [ -n "${GLOSSARY:-}" ]; then
 fi
 if [ -n "${LINKS:-}" ]; then
   { printf 'id\tadded\n'; cat "$links"; } >"${out%.md}-links.tsv"
+fi
+if [ -n "${CATEGORY:-}" ]; then
+  { printf 'id\treply\tcategories\n'; cat "$categories"; } >"${out%.md}-categories.tsv"
 fi
 if [ -n "${FILTER:-}" ]; then
   { printf 'id\tquestion\trole\n'; cat "$roles"; } >"${out%.md}-roles.tsv"
