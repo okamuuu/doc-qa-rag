@@ -73,7 +73,7 @@ cycle 007 で要る件数が多い質問：パートの残業代 12、パート�
 
 人事担当者の帽子と、規程の条の見出しの一覧を渡すと、回答のモデルは見出しの言葉（時間外勤務手当、年次有給休暇、子の看護休暇、在宅勤務など）で言い換えるようになり、規程にない言葉（非正規職員、遠隔勤務）が減る。
 
-- 指示：[prompts/rewrite-hr.txt](../prompts/rewrite-hr.txt)。見出しの一覧は、[make-rewrite-hr-prompt.sh](../make-rewrite-hr-prompt.sh) が規程から機械的に作る（質問は見ていない）
+- 指示：[prompts/rewrite-hr.txt](../../../prompts/rewrite-hr.txt)。見出しの一覧は、[make-rewrite-hr-prompt.sh](../../../make-rewrite-hr-prompt.sh) が規程から機械的に作る（質問は見ていない）
 - 変えるのは **③ 検索**の、言い換えの指示だけ。索引は cycle 010 のまま（チャンクは基準と同じ。メタデータ付き）
 - 料金：見出しの一覧のぶん、言い換え 1 回の入力が増える（44 問で 10 セントほど）
 

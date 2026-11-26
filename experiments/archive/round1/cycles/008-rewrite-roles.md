@@ -85,7 +85,7 @@ cycle 007（[results/2026-11-26-docs-article-rewrite-retrieval.md](../results/20
 
 ## 仮説
 
-言い換えの指示に、次の 1 行を足すと（[prompts/rewrite-roles.txt](../prompts/rewrite-roles.txt)。ほかの文は [prompts/rewrite.txt](../prompts/rewrite.txt) と同じ）、身分の言葉が規程の言葉（とくに「パートタイマー」）になり、身分の言葉でずれていた条が上がる。
+言い換えの指示に、次の 1 行を足すと（[prompts/rewrite-roles.txt](../../../prompts/rewrite-roles.txt)。ほかの文は [prompts/rewrite.txt](../../../prompts/rewrite.txt) と同じ）、身分の言葉が規程の言葉（とくに「パートタイマー」）になり、身分の言葉でずれていた条が上がる。
 
 > 従業員の身分は、規程では「正社員」「契約社員」「パートタイマー」「出向者」の 4 つで呼びます。アルバイトはパートタイマーに含みます。
 

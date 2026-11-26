@@ -1,6 +1,6 @@
 # 準備：基準を決める前の試し
 
-[基準](baseline.md)を決める前に、2 回試した記録。どちらも評価が固まる前のもので、ここの値は基準とは比べられない。ここで分かったことから、文書、質問、評価、チャンクの切り方を決めた（まとめは [retrospective.md](retrospective.md)）。改善の周は、基準から [cycles/](cycles/) に書く。
+[基準](baseline.md)を決める前に、2 回試した記録。どちらも評価が固まる前のもので、ここの値は基準とは比べられない。ここで分かったことから、文書、質問、評価、チャンクの切り方を決めた（まとめは [retrospective.md](retrospective.md)）。改善の周は、基準から [cycles/](archive/round1/cycles/) に書く。
 
 このファイルは 2026-11-25 に、今の用語（[README の用語](README.md#用語)）に合わせて書き直した。値と事実は、記録したときのまま。
 
@@ -15,7 +15,7 @@
 
 設定：チャンク 300 トークン・重なり 20%、Titan V2 の 512 次元、検索で返す数 5、プロンプト `prompts/base.txt`
 
-結果：8/9（[results/2026-11-24-docs-fixed-300-20-prompt-base.md](results/2026-11-24-docs-fixed-300-20-prompt-base.md)）
+結果：8/9（[results/2026-11-24-docs-fixed-300-20-prompt-base.md](archive/round1/results/2026-11-24-docs-fixed-300-20-prompt-base.md)）
 
 × だった質問：
 
@@ -154,8 +154,8 @@
 
 このときの比べる元：文書 10、質問 48、条ごとのチャンク（前置きに文書の名前、適用範囲の文、章、条の見出し）、検索で返す数 5、プロンプト `prompts/base.txt`
 
-- 回答：44/48（[results/2026-11-25-docs-article-prompt-base.md](results/2026-11-25-docs-article-prompt-base.md)）
-- 検索：根拠の条が 1 位 73%、上位 5 件 95%、正解との差の中央値 +0.014（[results/2026-11-25-docs-article-retrieval.md](results/2026-11-25-docs-article-retrieval.md)）
+- 回答：44/48（[results/2026-11-25-docs-article-prompt-base.md](archive/round1/results/2026-11-25-docs-article-prompt-base.md)）
+- 検索：根拠の条が 1 位 73%、上位 5 件 95%、正解との差の中央値 +0.014（[results/2026-11-25-docs-article-retrieval.md](archive/round1/results/2026-11-25-docs-article-retrieval.md)）
 
 × だった質問と、根拠の条の順位（上位 20 件まで調べた）：
 
@@ -194,7 +194,7 @@
 
 ### 結果
 
-#### 検索（[results/2026-11-25-docs-article-no-scope-retrieval.md](results/2026-11-25-docs-article-no-scope-retrieval.md)）
+#### 検索（[results/2026-11-25-docs-article-no-scope-retrieval.md](archive/round1/results/2026-11-25-docs-article-no-scope-retrieval.md)）
 
 | 指標 | 比べる元 | 適用範囲なし |
 |---|---|---|
@@ -211,7 +211,7 @@
 
 ほかは、上がった質問と下がった質問がほぼ同じ数（下がった例：出向者の有給 1 → 3 位、毎日在宅勤務 1 → 3 位、パソコンをなくした 5 → 6 位）。
 
-#### 回答（[results/2026-11-25-docs-article-no-scope-prompt-base.md](results/2026-11-25-docs-article-no-scope-prompt-base.md)）
+#### 回答（[results/2026-11-25-docs-article-no-scope-prompt-base.md](archive/round1/results/2026-11-25-docs-article-no-scope-prompt-base.md)）
 
 **39/48**（このときの比べる元は 44/48）。採点の決まりは比べる元と同じ。
 

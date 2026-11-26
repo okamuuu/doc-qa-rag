@@ -76,7 +76,7 @@ cycle 013 で、要る件数が多い質問：
 
 ## 仮説と中身
 
-### 手 A の用語集（[experiments/glossary.tsv](../glossary.tsv)）
+### 手 A の用語集（[experiments/glossary.tsv](../../../glossary.tsv)）
 
 | 規程の言葉 | 社員の言い方 |
 |---|---|
@@ -97,7 +97,7 @@ cycle 013 で、要る件数が多い質問：
 
 注意：この表を作った Claude Code は、48 問の質問をすでに見ている。表が質問に引っぱられている恐れがある（ChatGPT、USB、時短など）。持ち主が中身を確かめて、そのまま使うと決めた。効いたかは、確認用の 11 問でも見る。
 
-### 手 B の根拠の条（[infra/scripts/applicability.tsv](../../infra/scripts/applicability.tsv) の `basis` の列）
+### 手 B の根拠の条（[infra/scripts/applicability.tsv](../../../../infra/scripts/applicability.tsv) の `basis` の列）
 
 今の「対象」の文から書き起こした。例：
 

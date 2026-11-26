@@ -20,10 +20,10 @@
 
 | 指標 | 調整用の 37 問 | 確認用の 11 問 | 全体 | 結果のファイル |
 |---|---|---|---|---|
-| 回答：○ の数（人手で確かめた値） | **31/37** | **11/11** | 42/48 | [report.md](results/2026-11-25-docs-article-prompt-base/report.md) |
+| 回答：○ の数（人手で確かめた値） | **31/37** | **11/11** | 42/48 | [report.md](archive/round1/results/2026-11-25-docs-article-prompt-base/report.md) |
 | 回答：採点のモデルの pass の数（Bedrock の Sonnet 4.6） | 30/37 | 11/11 | 41/48 | 同上 |
-| 回答：採点のモデルの pass の数（Claude Code の Sonnet 5.5。3 回の値） | 29、29、30 /37 | 9、10、10 /11 | | [judged-claude.jsonl](results/2026-11-25-docs-article-prompt-base/judged-claude.jsonl) |
-| 検索：根拠の条が全部、上位 5 件に入る | | | 38/44（86%） | [retrieval.md](results/2026-11-25-docs-article-retrieval.md) |
+| 回答：採点のモデルの pass の数（Claude Code の Sonnet 5.5。3 回の値） | 29、29、30 /37 | 9、10、10 /11 | | [judged-claude.jsonl](archive/round1/results/2026-11-25-docs-article-prompt-base/judged-claude.jsonl) |
+| 検索：根拠の条が全部、上位 5 件に入る | | | 38/44（86%） | [retrieval.md](archive/round1/results/2026-11-25-docs-article-retrieval.md) |
 | 検索：根拠の条のどれか 1 つが上位 5 件に入る | | | 42/44（95%） | 同上 |
 
 測り方：
