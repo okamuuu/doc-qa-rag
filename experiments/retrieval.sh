@@ -97,7 +97,8 @@ rows=$(mktemp)
 material=$(mktemp)
 trap 'rm -f "$rows" "$queries" "$links" "$material"' EXIT
 
-jq -c '.[] | select(.source != null)' "$dir/questions.json" | while read -r q; do
+# With MATERIAL, questions without a source are retrieved too (for their material), but not scored.
+jq -c '.[] | select(.source != null or (env.MATERIAL // "") != "")' "$dir/questions.json" | while read -r q; do
   echo "retrieving $(jq -r '.id' <<<"$q")" >&2
   query=$(jq -r '.question' <<<"$q")
   if [ -n "${GLOSSARY:-}" ]; then
@@ -106,12 +107,13 @@ jq -c '.[] | select(.source != null)' "$dir/questions.json" | while read -r q; d
   fi
   final=$(retrieve "$query" "$depth" | maybe_links "$(role_of "$(jq -r '.question' <<<"$q")")" "$(jq -r '.id' <<<"$q")")
   # MATERIAL=k writes each question's final top k chunks (what an answer model would be given)
-  # to <report>-material.jsonl, for experiments/answer.sh.
+  # to <report>-material.jsonl, for experiments/answer.sh and run.sh (MATERIAL_FILE).
   if [ -n "${MATERIAL:-}" ]; then
     jq -c --argjson q "$q" --argjson k "$MATERIAL" '$q + {retrieved: [.retrievalResults[0:$k] | to_entries[]
       | {rank: (.key + 1), score: .value.score, file: (.value.location.s3Location.uri | split("/")[-1]), text: .value.content.text}]}' \
       <<<"$final" >>"$material"
   fi
+  [ "$(jq -r '.source' <<<"$q")" = null ] && continue
   jq -c --argjson q "$q" '
     # "a.md 第2条 / 第9条 / b.md 第5条" -> [{file: "a.md", art: "第2条"}, ...]
     ($q.source | split(" / ") | reduce .[] as $p ({file: null, golds: []};

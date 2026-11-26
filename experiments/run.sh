@@ -50,6 +50,14 @@ if [ -n "$oracle" ]; then
   "$dir/../infra/scripts/split-articles.sh" "$dir/../infra/sample-docs" "$articles" 2>/dev/null
 fi
 
+# MATERIAL_FILE=<file> passes, instead of Retrieve, the chunks written by
+# `make retrieval MATERIAL=k` (<report>-material.jsonl), so retrieval variants such as GLOSSARY
+# and LINKS can be answered. Every question must be in the file. K is then only recorded.
+material_file=${MATERIAL_FILE:-}
+if [ -n "$material_file" ]; then
+  results_per_query=$(jq -s 'map(.retrieved | length) | max' "$material_file")
+fi
+
 # LABEL (optional) names a variant that the data source name does not show, such as a change
 # in how documents are split. It is added to the directory name so results are not overwritten.
 out="$dir/results/$(date +%Y-%m-%d)-$ds_name${LABEL:+-$LABEL}${oracle:+-oracle}-prompt-$prompt_name"
@@ -63,14 +71,17 @@ jq -n --arg ds "$ds_name" --arg model "$model" --arg prompt "prompts/$prompt_nam
   --arg embedding "$(jq -r '.knowledgeBase.knowledgeBaseConfiguration.vectorKnowledgeBaseConfiguration.embeddingModelArn | split("/")[-1]' <<<"$kb_json")" \
   '{date: (now | strftime("%Y-%m-%d")), data_source: $ds, chunking: $chunking, embedding: $embedding,
     answer_model: $model, results_per_query: $k, temperature: $t, runs: $runs, prompt: $prompt, label: env.LABEL,
-    oracle: (env.ORACLE // "" | length > 0)}' \
+    oracle: (env.ORACLE // "" | length > 0), material_file: (env.MATERIAL_FILE // null)}' \
   >"$out/settings.json"
 
 jq -c '.[]' "$dir/questions.json" | while read -r q; do
   id=$(jq -r '.id' <<<"$q")
   text=$(jq -r '.question' <<<"$q")
 
-  if [ -n "$oracle" ]; then
+  if [ -n "$material_file" ]; then
+    retrieved=$(jq -c --arg id "$id" 'select(.id == $id) | .retrieved' "$material_file")
+    [ -n "$retrieved" ] || { echo "no material for $id in $material_file" >&2; exit 1; }
+  elif [ -n "$oracle" ]; then
     [ "$(jq -r '.source' <<<"$q")" = null ] && continue
     # "a.md 第2条 / 第9条 / b.md 第5条" -> a_第2条.md a_第9条.md b_第5条.md
     files=$(jq -r '.source | split(" / ") | reduce .[] as $p ({file: null, out: []};
