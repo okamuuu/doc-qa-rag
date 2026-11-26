@@ -112,7 +112,56 @@ exclude() { # question, id; reads a Retrieve response on stdin and prints it wit
   jq -r --arg id "$2" --arg reply "$reply" --argjson d "$drop" \
     '"\($id)\t\($reply | gsub("[\\t\\n]"; " "))\t\([.retrievalResults | to_entries[] | select((.key + 1) as $k | $d | index($k)) | .value.location.s3Location.uri | split("/")[-1]] | join(","))"' \
     <<<"$hits" >>"$excluded"
-  jq -c --argjson d "$drop" '.retrievalResults |= [to_entries[] | select((.key + 1) as $k | $d | index($k) | not) | .value]' <<<"$hits"
+  jq -c --argjson d "$drop" '
+    .retrievalResults as $r
+    | .excludedResults = [$r | to_entries[] | select((.key + 1) as $k | $d | index($k)) | .value]
+    | .retrievalResults = [$r | to_entries[] | select((.key + 1) as $k | $d | index($k) | not) | .value]' <<<"$hits"
+}
+
+# GLOSSARY=1 appends to the query the rule terms (experiments/glossary.tsv) whose everyday words
+# appear in the question, e.g. "パートが残業したら時給は上がる？ 時間外勤務手当". The question
+# itself is kept. The expanded queries are written to <report>-queries.tsv.
+glossary=$(awk -F'\t' 'NR > 1 { print $1 "\t" $2 }' "$dir/glossary.tsv" |
+  jq -R -s -c 'split("\n") | map(select(. != "") | split("\t") | {term: .[0], words: (.[1] | split(","))})')
+expand_query() { # question -> question plus matching rule terms
+  jq -r -n --arg q "$1" --argjson g "$glossary" '
+    [$g[] | select(.words | any(. as $w | $q | contains($w))) | .term] as $t
+    | if ($t | length) == 0 then $q else "\($q) \($t | join(" "))" end'
+}
+
+# LINKS=1 adds, right after each of the top LINKS_TOP (default 5) results, the articles linked to
+# it, wherever they rank: (1) articles its text refers to by name ("就業規則 第5条"), and (2) for
+# a question naming an employee type, the article that makes it apply to that type (the "basis"
+# column of infra/scripts/applicability.tsv, e.g. 賃金規程 第2条 for 賃金規程 第8条 and a
+# part-timer). Articles dropped by EXCLUDE can come back this way. What was added per question
+# is written to <report>-links.tsv.
+links_top=${LINKS_TOP:-5}
+basis=$(awk -F'\t' 'NR > 1 && $5 != "-" { print $1 "\t" $2 "\t" $5 }' "$dir/../infra/scripts/applicability.tsv" |
+  jq -R -s -c 'split("\n") | map(select(. != "") | split("\t")) | map({key: "\(.[0])\t\(.[1])",
+    value: (.[2] | split(";") | map(split(":") | {key: .[0], value: (.[1] | sub(" "; "_") + ".md")}) | from_entries)}) | from_entries')
+links=$(mktemp)
+add_links() { # employee type, id; reads a Retrieve response on stdin
+  local out
+  out=$(jq -c --arg role "$1" --argjson basis "$basis" --argjson n "$links_top" '
+    def file: .location.s3Location.uri | split("/")[-1];
+    def doc_art: file | capture("^(?<d>.+)_(?<a>第[0-9]+条)\\.md$");
+    def refs: [.content.text | scan("(パートタイマー就業規則|契約社員就業規則|育児・介護休業規程|情報セキュリティ規程|慶弔見舞金規程|出向者取扱規程|在宅勤務規程|就業規則|賃金規程|旅費規程) (第[0-9]+条)") | "\(.[0])_\(.[1]).md"];
+    def based: if $role == "" then [] else doc_art as $x
+      | [($basis["\($x.d)\t\($x.a)"] // $basis["\($x.d)\t*"] // {})[$role] // empty] end;
+    (.retrievalResults + (.excludedResults // [])) as $pool
+    | ($pool | map({key: file, value: .}) | from_entries) as $by
+    | .retrievalResults as $r
+    | ($r[0:$n] | map(file)) as $top
+    | (reduce ($r[0:$n][]) as $c ({out: [], seen: $top, added: []};
+        ([$c | refs[], based[]] | map(select(. as $f | $by[$f] != null))) as $l
+        | .out += [$c]
+        | reduce $l[] as $f (.; if (.seen | index($f)) then . else .out += [$by[$f]] | .seen += [$f] | .added += [$f] end))) as $acc
+    | {retrievalResults: ($acc.out + [$r[$n:][] | select(file as $f | $acc.added | index($f) | not)]), added: $acc.added}')
+  jq -r --arg id "$2" '"\($id)\t\(.added | join(","))"' <<<"$out" >>"$links"
+  jq -c '{retrievalResults}' <<<"$out"
+}
+maybe_links() { # employee type, id
+  if [ -n "${LINKS:-}" ]; then add_links "$1" "$2"; else cat; fi
 }
 maybe_exclude() { # question, id
   if [ -n "${EXCLUDE:-}" ]; then exclude "$1" "$2"; else cat; fi
@@ -122,7 +171,7 @@ maybe_exclude() { # question, id
 chunk_count=$(retrieve "規程" 100 | jq '.retrievalResults | length')
 
 rows=$(mktemp)
-trap 'rm -f "$rows" "$queries" "$roles" "$excluded"' EXIT
+trap 'rm -f "$rows" "$queries" "$roles" "$excluded" "$links"' EXIT
 
 jq -c '.[] | select(.source != null)' "$dir/questions.json" | while read -r q; do
   echo "retrieving $(jq -r '.id' <<<"$q")" >&2
@@ -130,14 +179,18 @@ jq -c '.[] | select(.source != null)' "$dir/questions.json" | while read -r q; d
   if [ -n "${REWRITE:-}" ]; then
     query=$(rewrite "$query")
     printf '%s\t%s\t%s\n' "$(jq -r '.id' <<<"$q")" "$(jq -r '.question' <<<"$q")" "$query" >>"$queries"
+  elif [ -n "${GLOSSARY:-}" ]; then
+    query=$(expand_query "$query")
+    printf '%s\t%s\t%s\n' "$(jq -r '.id' <<<"$q")" "$(jq -r '.question' <<<"$q")" "$query" >>"$queries"
   fi
-  role=""
+  # The employee type named in the question: used by FILTER (drop unrelated chunks) and LINKS.
+  role=$(role_of "$(jq -r '.question' <<<"$q")")
   if [ -n "${FILTER:-}" ]; then
-    role=$(role_of "$(jq -r '.question' <<<"$q")")
     printf '%s\t%s\t%s\n' "$(jq -r '.id' <<<"$q")" "$(jq -r '.question' <<<"$q")" "$role" >>"$roles"
   fi
-  search "$query" "$depth" | filter_role "$role" |
-    maybe_exclude "$(jq -r '.question' <<<"$q")" "$(jq -r '.id' <<<"$q")" | jq -c --argjson q "$q" '
+  search "$query" "$depth" | filter_role "${FILTER:+$role}" |
+    maybe_exclude "$(jq -r '.question' <<<"$q")" "$(jq -r '.id' <<<"$q")" |
+    maybe_links "$role" "$(jq -r '.id' <<<"$q")" | jq -c --argjson q "$q" '
     # "a.md 第2条 / 第9条 / b.md 第5条" -> [{file: "a.md", art: "第2条"}, ...]
     ($q.source | split(" / ") | reduce .[] as $p ({file: null, golds: []};
       ($p | capture("^(?:(?<f>\\S+\\.md) )?(?<a>第[0-9]+条)$")) as $c
@@ -222,8 +275,11 @@ jq -rs --arg ds "$ds_name" --arg date "$(date +%Y-%m-%d)" --argjson chunks "$chu
     (.[] | "| \(.id) | \(.category) | \(.ranks | map(. // "-" | tostring) | join(", ")) | \(if .margin == null then "-" else (.margin | r3) end) | \(.top[0].file) |")
 ' "$rows" >"$out"
 
-if [ -n "${REWRITE:-}" ]; then
+if [ -n "${REWRITE:-}" ] || [ -n "${GLOSSARY:-}" ]; then
   { printf 'id\tquestion\trewritten\n'; cat "$queries"; } >"${out%.md}-queries.tsv"
+fi
+if [ -n "${LINKS:-}" ]; then
+  { printf 'id\tadded\n'; cat "$links"; } >"${out%.md}-links.tsv"
 fi
 if [ -n "${FILTER:-}" ]; then
   { printf 'id\tquestion\trole\n'; cat "$roles"; } >"${out%.md}-roles.tsv"
