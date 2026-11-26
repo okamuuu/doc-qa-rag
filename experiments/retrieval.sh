@@ -242,7 +242,7 @@ jq -c '.[] | select(.source != null)' "$dir/questions.json" | while read -r q; d
     | ([$r[] | select(.gold) | .score] | max) as $gs
     | ([$r[] | select(.gold | not) | .score] | max) as $ns
     | {id: $q.id, category: $q.category, source: $q.source, rank: $rank, all_rank: $all_rank,
-       ranks: $ranks, top_score: $r[0].score, margin: (if $gs == null then null else $gs - $ns end),
+       ranks: $ranks, top_score: $r[0].score, margin: (if $gs == null or $ns == null then null else $gs - $ns end),
        top: $r[0:3]}' >>"$rows"
 done
 
