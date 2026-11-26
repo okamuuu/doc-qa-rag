@@ -37,7 +37,7 @@
 
 ### 見直し（2026-11-25、cycle 004 の前）
 
-cycle 004 から、採点を Claude Code の Sonnet 5.5 にする（`JUDGE=claude`。[README](README.md) の「回答の評価」）。そのため、基準の答え 144 件を Claude Code で採点し直した。
+cycle 004 から、採点を Claude Code の Sonnet 5.5 にする（`JUDGE=claude`。[README](archive/round1/README.md) の「回答の評価」）。そのため、基準の答え 144 件を Claude Code で採点し直した。
 
 - 人手で確かめた値と一致したのは 132/144（92%）。Bedrock の Sonnet 4.6 は 138/144（96%）。ふりかえりの目安（95% 以上）には届かない
 - 食い違った 5 問を読み直した

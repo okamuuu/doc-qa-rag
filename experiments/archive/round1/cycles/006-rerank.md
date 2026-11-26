@@ -39,7 +39,7 @@
 
 ## 観測
 
-この周から、主な指標は「狙ったチャンクを検索できるか」（根拠の条が全部、上位 5 件に入る数。[README](../../../README.md) の「精度を測る 2 つの指標」）。基準は **38/44**（[results/2026-11-25-docs-article-revert-retrieval.md](../results/2026-11-25-docs-article-revert-retrieval.md)）。
+この周から、主な指標は「狙ったチャンクを検索できるか」（根拠の条が全部、上位 5 件に入る数。[README](../README.md) の「精度を測る 2 つの指標」）。基準は **38/44**（[results/2026-11-25-docs-article-revert-retrieval.md](../results/2026-11-25-docs-article-revert-retrieval.md)）。
 
 入らない 6 問と、根拠の条の順位（上位 20 件まで調べた）：
 
