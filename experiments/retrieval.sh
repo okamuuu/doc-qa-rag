@@ -85,7 +85,7 @@ role_of() { # question -> employee type or empty
 }
 filter_role() { # employee type; reads a Retrieve response on stdin
   jq -c --arg role "$1" 'if $role == "" then . else
-    .retrievalResults |= map(select((.metadata.related // []) | index($role))) end'
+    .retrievalResults |= map(select((.metadata.related // []) | map(gsub("\""; "")) | index($role))) end'
 }
 roles=$(mktemp)
 
