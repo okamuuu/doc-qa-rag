@@ -32,6 +32,26 @@ retrieve() { # query, number of results
     --retrieval-configuration "{\"vectorSearchConfiguration\":{\"numberOfResults\":$2}}"
 }
 
+# RERANK=1 reorders the retrieved results with a reranker model (Amazon Rerank 1.0) through
+# the Rerank API, called with the caller's credentials (the Knowledge Base role is not allowed
+# to rerank). Every retrieved result is reranked, and its score becomes the relevance score.
+rerank_model="arn:aws:bedrock:$region::foundation-model/amazon.rerank-v1:0"
+rerank() { # query; reads a Retrieve response on stdin and prints it reordered
+  local hits order
+  hits=$(cat)
+  order=$(aws bedrock-agent-runtime rerank --region "$region" --no-paginate \
+    --queries "$(jq -nc --arg t "$1" '[{type: "TEXT", textQuery: {text: $t}}]')" \
+    --sources "$(jq -c '.retrievalResults | map({type: "INLINE", inlineDocumentSource: {type: "TEXT", textDocument: {text: .content.text}}})' <<<"$hits")" \
+    --reranking-configuration "$(jq -nc --arg arn "$rerank_model" --argjson n "$(jq '.retrievalResults | length' <<<"$hits")" \
+      '{type: "BEDROCK_RERANKING_MODEL", bedrockRerankingConfiguration: {numberOfResults: $n, modelConfiguration: {modelArn: $arn}}}')" |
+    jq -c '.results')
+  jq -c --argjson o "$order" '.retrievalResults as $r | {retrievalResults: [$o[] | $r[.index] + {score: .relevanceScore}]}' <<<"$hits"
+}
+
+search() { # query, number of results
+  if [ -n "${RERANK:-}" ]; then retrieve "$1" "$2" | rerank "$1"; else retrieve "$1" "$2"; fi
+}
+
 # Retrieve returns at most 100 results, so this counts all chunks while there are fewer than 100.
 chunk_count=$(retrieve "規程" 100 | jq '.retrievalResults | length')
 
@@ -40,7 +60,7 @@ trap 'rm -f "$rows"' EXIT
 
 jq -c '.[] | select(.source != null)' "$dir/questions.json" | while read -r q; do
   echo "retrieving $(jq -r '.id' <<<"$q")" >&2
-  retrieve "$(jq -r '.question' <<<"$q")" "$depth" | jq -c --argjson q "$q" '
+  search "$(jq -r '.question' <<<"$q")" "$depth" | jq -c --argjson q "$q" '
     # "a.md 第2条 / 第9条 / b.md 第5条" -> [{file: "a.md", art: "第2条"}, ...]
     ($q.source | split(" / ") | reduce .[] as $p ({file: null, golds: []};
       ($p | capture("^(?:(?<f>\\S+\\.md) )?(?<a>第[0-9]+条)$")) as $c
