@@ -34,16 +34,33 @@ retrieve() { # query, number of results
     --retrieval-configuration "{\"vectorSearchConfiguration\":{\"numberOfResults\":$2}}"
 }
 
+# GLOSSARY=1 appends to the query the rule terms (experiments/glossary.tsv) whose everyday words
+# appear in the question, e.g. "パートが残業したら時給は上がる？ 時間外勤務手当". The question
+# itself is kept. The expanded queries are written to <report>-queries.tsv.
+glossary=$(awk -F'\t' 'NR > 1 { print $1 "\t" $2 }' "$dir/glossary.tsv" |
+  jq -R -s -c 'split("\n") | map(select(. != "") | split("\t") | {term: .[0], words: (.[1] | split(","))})')
+expand_query() { # question -> question plus matching rule terms
+  jq -r -n --arg q "$1" --argjson g "$glossary" '
+    [$g[] | select(.words | any(. as $w | $q | contains($w))) | .term] as $t
+    | if ($t | length) == 0 then $q else "\($q) \($t | join(" "))" end'
+}
+queries=$(mktemp)
+
 # Retrieve returns at most 100 results, so this counts all chunks while there are fewer than 100.
 chunk_count=$(retrieve "規程" 100 | jq '.retrievalResults | length')
 
 rows=$(mktemp)
 material=$(mktemp)
-trap 'rm -f "$rows" "$material"' EXIT
+trap 'rm -f "$rows" "$queries" "$material"' EXIT
 
 jq -c '.[] | select(.source != null)' "$dir/questions.json" | while read -r q; do
   echo "retrieving $(jq -r '.id' <<<"$q")" >&2
-  final=$(retrieve "$(jq -r '.question' <<<"$q")" "$depth")
+  query=$(jq -r '.question' <<<"$q")
+  if [ -n "${GLOSSARY:-}" ]; then
+    query=$(expand_query "$query")
+    printf '%s\t%s\t%s\n' "$(jq -r '.id' <<<"$q")" "$(jq -r '.question' <<<"$q")" "$query" >>"$queries"
+  fi
+  final=$(retrieve "$query" "$depth")
   # MATERIAL=k writes each question's final top k chunks (what an answer model would be given)
   # to <report>-material.jsonl, for experiments/answer.sh.
   if [ -n "${MATERIAL:-}" ]; then
@@ -136,6 +153,9 @@ jq -rs --arg ds "$ds_name" --arg date "$(date +%Y-%m-%d)" --argjson chunks "$chu
     (.[] | "| \(.id) | \(.category) | \(.ranks | map(. // "-" | tostring) | join(", ")) | \(if .margin == null then "-" else (.margin | r3) end) | \(.top[0].file) |")
 ' "$rows" >"$out"
 
+if [ -n "${GLOSSARY:-}" ]; then
+  { printf 'id\tquestion\trewritten\n'; cat "$queries"; } >"${out%.md}-queries.tsv"
+fi
 if [ -n "${MATERIAL:-}" ]; then
   cp "$material" "${out%.md}-material.jsonl"
 fi
