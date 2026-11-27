@@ -72,7 +72,8 @@ jq -n --arg ds "$ds_name" --arg model "$model" --arg prompt "prompts/$prompt_nam
   --arg embedding "$(jq -r '.knowledgeBase.knowledgeBaseConfiguration.vectorKnowledgeBaseConfiguration.embeddingModelArn | split("/")[-1]' <<<"$kb_json")" \
   '{date: (now | strftime("%Y-%m-%d")), data_source: $ds, chunking: $chunking, embedding: $embedding,
     answer_model: $model, results_per_query: $k, temperature: $t, runs: $runs, prompt: $prompt, label: env.LABEL,
-    oracle: (env.ORACLE // "" | length > 0), material_file: (env.MATERIAL_FILE // null)}' \
+    oracle: (env.ORACLE // "" | length > 0), material_file: (env.MATERIAL_FILE // null),
+    applies: (env.APPLIES // "" | length > 0)}' \
   >"$out/settings.json"
 
 jq -c '.[]' "$dir/questions.json" | while read -r q; do
@@ -96,6 +97,19 @@ jq -c '.[]' "$dir/questions.json" | while read -r q; do
       --retrieval-configuration "{\"vectorSearchConfiguration\":{\"numberOfResults\":$results_per_query}}" |
       jq -c '[.retrievalResults | to_entries[] | {rank: (.key + 1), score: .value.score,
         file: (.value.location.s3Location.uri | split("/")[-1]), text: .value.content.text}]')
+  fi
+
+  # APPLIES=1 adds to each chunk, just above its article heading, one line saying which employee
+  # types the article applies to and why (the "target" column of infra/scripts/applicability.tsv:
+  # the article's own row, or else the document's "*" row). Vectors and retrieval are untouched.
+  if [ -n "${APPLIES:-}" ]; then
+    retrieved=$(jq -c --rawfile tsv "$dir/../infra/scripts/applicability.tsv" '
+      ($tsv | split("\n")[1:] | map(select(length > 0) | split("\t") | {key: "\(.[0])_\(.[1])", value: .[2]}) | from_entries) as $t
+      | map((.file | rtrimstr(".md") | split("_")) as $f
+        | ($t["\($f[0])_\($f[1])"] // $t["\($f[0])_*"]) as $target
+        | if $target then .text |= (split("\n") as $l | ($l | map(startswith("### ")) | index(true)) as $i
+            | if $i then $l[:$i] + ["この条が当てはまる身分：\($target)"] + $l[$i:] | join("\n") else . end)
+          else . end)' <<<"$retrieved")
   fi
 
   system=$(jq -rn --rawfile p "$prompt_file" --argjson r "$retrieved" --arg role "$(jq -r '.role // ""' <<<"$q")" '
