@@ -56,10 +56,15 @@ system=$(jq -nc --arg c "$corpus" --arg r "$rules" \
   '[{text: ("規程の原文：\n\n" + $c)}, {cachePoint: {type: "default"}}, {text: $r}]')
 system_text=$(jq -r 'map(.text // empty) | join("\n\n")' <<<"$system")
 
+# Verdicts already given in this run, one file per message sent to the judge. When a later line
+# sends exactly the same message (same question, required points and answer, as happens for the
+# three runs at temperature 0), its verdict is copied instead of asking the judge again.
+seen=$(mktemp -d)
+work=
 if [ "$judge" = claude ]; then
   work=$(mktemp -d)
-  trap 'rmdir "$work"' EXIT
 fi
+trap 'rm -rf "$seen"; [ -z "$work" ] || rmdir "$work"' EXIT
 
 # Print {model, text} for one user message: the model that ran and the judge's reply text.
 ask() {
@@ -78,11 +83,17 @@ ask() {
 }
 
 while read -r line; do
-  echo "judging $(jq -r '"\(.id) (run \(.run // 1))"' <<<"$line")" >&2
   user=$(jq -r '
     "質問：\(.question)\n\n" + (if .role then "対象の身分：\(.role)\n\n" else "" end) + "必ず要る要点：\n\(.expected | map("- " + .) | join("\n"))\n\n" +
     "あるとよい要点：\n\((.support.expected // []) | if length == 0 then "（なし）" else map("- " + .) | join("\n") end)\n\n" +
     "根拠の条：\(.source // "（文書にない）")\n\n答え：\n\(.answer)"' <<<"$line")
+  key=$seen/$(shasum -a 256 <<<"$user" | cut -d' ' -f1)
+  if [ -f "$key" ]; then
+    echo "copying $(jq -r '"\(.id) (run \(.run // 1))"' <<<"$line")" >&2
+    jq -c --slurpfile j "$key" '. + {judge: ($j[0] + {copied: true})}' <<<"$line"
+    continue
+  fi
+  echo "judging $(jq -r '"\(.id) (run \(.run // 1))"' <<<"$line")" >&2
   # Ask again once when the reply is not a judge object (the model sometimes writes broken JSON).
   for attempt in 1 2; do
     reply=$(ask "$user")
@@ -100,5 +111,8 @@ while read -r line; do
         else error("not a judge object") end' <<<"$body" 2>/dev/null) && break
     verdict=$(jq -nc --arg raw "$raw" '{verdict: "error", reason: "judge did not return JSON", raw: $raw}')
   done
-  jq -c --argjson j "$verdict" --arg m "$used_model" '. + {judge: ($j + {model: $m})}' <<<"$line"
+  judged=$(jq -nc --argjson j "$verdict" --arg m "$used_model" '$j + {model: $m}')
+  # A reply that was not JSON is not kept, so the next identical line asks the judge again.
+  [ "$(jq -r '.verdict' <<<"$judged")" = error ] || printf '%s\n' "$judged" >"$key"
+  jq -c --argjson j "$judged" '. + {judge: $j}' <<<"$line"
 done <"$1"
