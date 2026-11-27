@@ -3,6 +3,7 @@
     "id": "procedure-paid-leave",
     "category": "手順を知りたい",
     "question": "有給の申請はどうすればいい？",
+    "role": "正社員",
     "expected": [
       "取得日の3営業日前までに申請する",
       "勤怠システムで上長に申請する"
@@ -13,6 +14,7 @@
     "id": "number-hotel",
     "category": "数字を知りたい",
     "question": "出張の宿泊費はいくらまで？",
+    "role": "正社員",
     "expected": [
       "一般の従業員は東京都と大阪市が14,000円、それ以外が12,000円まで",
       "部長以上は東京都と大阪市が18,000円、それ以外が15,000円まで",
@@ -24,6 +26,7 @@
     "id": "apply-paid-leave-days",
     "category": "自分の場合に当てはめたい",
     "question": "入社して2年半だと、有給は何日？",
+    "role": "正社員",
     "expected": [
       "12日"
     ],
@@ -34,6 +37,7 @@
     "id": "exception-sudden-sick",
     "category": "例外を知りたい",
     "question": "熱が出て、今日急に休みたい",
+    "role": "正社員",
     "expected": [
       "当日の始業時刻までに上長へ連絡する",
       "復帰後2営業日以内に申請する"
@@ -44,9 +48,10 @@
     "id": "allowed-remote-every-day",
     "category": "できるかどうかを知りたい",
     "question": "毎日在宅勤務してもいい？",
+    "role": "正社員",
     "expected": [
       "できない",
-      "正社員は週3日まで（契約社員は週1日まで、パートタイマーは不可）"
+      "正社員は週3日まで"
     ],
     "source": "在宅勤務規程.md 第2条",
     "support": {
@@ -60,6 +65,7 @@
     "id": "boundary-green-car",
     "category": "条件の境目を知りたい",
     "question": "片道2時間の出張でグリーン車に乗れる？",
+    "role": "正社員",
     "expected": [
       "一般の従業員は乗れない",
       "グリーン車は片道3時間以上の場合",
@@ -71,6 +77,7 @@
     "id": "paraphrase-marriage-leave",
     "category": "言い方が違う",
     "question": "結婚したら何日休める？",
+    "role": "正社員",
     "expected": [
       "正社員は5日",
       "有給の特別休暇"
@@ -81,6 +88,7 @@
     "id": "number-bonus-date",
     "category": "数字を知りたい",
     "question": "賞与はいつ出る？",
+    "role": "正社員",
     "expected": [
       "年2回、6月10日と12月10日"
     ],
@@ -95,6 +103,7 @@
     "id": "cross-part-time-paid-leave",
     "category": "文書をまたがる",
     "question": "アルバイトも有給は同じ？",
+    "role": "パートタイマー",
     "expected": [
       "同じではない",
       "週5日以上または週30時間以上なら正社員と同じ日数",
@@ -112,6 +121,7 @@
     "id": "near-duplicate-contract-marriage-leave",
     "category": "雇用形態で違う",
     "question": "契約社員が結婚したら何日休める？",
+    "role": "契約社員",
     "expected": [
       "3日",
       "有給の特別休暇"
@@ -122,6 +132,7 @@
     "id": "distractor-marriage-money",
     "category": "紛らわしい",
     "question": "結婚したらお祝い金はもらえる？",
+    "role": "正社員",
     "expected": [
       "もらえる",
       "結婚祝金は30,000円"
@@ -133,6 +144,7 @@
     "id": "near-duplicate-part-time-marriage-money",
     "category": "雇用形態で違う",
     "question": "パートが結婚したら祝い金はいくら？",
+    "role": "パートタイマー",
     "expected": [
       "15,000円（パートタイマーは半額）"
     ],
@@ -143,6 +155,7 @@
     "id": "scope-part-time-hotel",
     "category": "対象者を確かめる",
     "question": "パートの出張の宿泊費はいくらまで？",
+    "role": "パートタイマー",
     "expected": [
       "旅費規程はパートタイマーにも適用される",
       "東京都と大阪市が14,000円、それ以外が12,000円まで"
@@ -153,6 +166,7 @@
     "id": "number-manager-hotel-tokyo",
     "category": "数字を知りたい",
     "question": "部長が東京に出張したら、宿泊費の上限は？",
+    "role": "正社員",
     "expected": [
       "18,000円"
     ],
@@ -163,6 +177,7 @@
     "id": "exception-manager-green-car",
     "category": "例外を知りたい",
     "question": "部長は1時間の出張でもグリーン車に乗れる？",
+    "role": "正社員",
     "expected": [
       "乗れる",
       "部長以上は時間にかかわらずグリーン車を使ってよい"
@@ -174,6 +189,7 @@
     "id": "number-overseas-per-diem",
     "category": "数字を知りたい",
     "question": "海外出張の日当はいくら？",
+    "role": "正社員",
     "expected": [
       "1日5,000円"
     ],
@@ -183,6 +199,7 @@
     "id": "procedure-travel-settlement",
     "category": "手順を知りたい",
     "question": "出張の精算はいつまでにすればいい？",
+    "role": "正社員",
     "expected": [
       "帰った日から14日以内"
     ],
@@ -197,6 +214,7 @@
     "id": "cross-contract-remote",
     "category": "文書をまたがる",
     "question": "契約社員は在宅勤務できる？",
+    "role": "契約社員",
     "expected": [
       "できる",
       "週1日まで"
@@ -213,6 +231,7 @@
     "id": "allowed-remote-cafe",
     "category": "できるかどうかを知りたい",
     "question": "カフェで在宅勤務してもいい？",
+    "role": "正社員",
     "expected": [
       "できない",
       "届け出た自宅で行う"
@@ -223,6 +242,7 @@
     "id": "allowed-remote-own-pc",
     "category": "できるかどうかを知りたい",
     "question": "自分のパソコンで在宅勤務してもいい？",
+    "role": "正社員",
     "expected": [
       "できない",
       "会社が貸し出したパソコンだけを使う"
@@ -233,9 +253,9 @@
     "id": "number-remote-allowance",
     "category": "数字を知りたい",
     "question": "在宅勤務手当はいくら？",
+    "role": "正社員",
     "expected": [
-      "正社員は月額5,000円",
-      "契約社員は月額2,000円"
+      "正社員は月額5,000円"
     ],
     "source": "在宅勤務規程.md 第7条"
   },
@@ -243,6 +263,7 @@
     "id": "paraphrase-ikukyu",
     "category": "言い方が違う",
     "question": "育休はいつまで取れる？",
+    "role": "正社員",
     "expected": [
       "子が1歳になるまで",
       "保育所に入れないなどの事情があれば2歳まで延ばせる"
@@ -253,6 +274,7 @@
     "id": "paraphrase-child-fever",
     "category": "言い方が違う",
     "question": "子どもが熱を出したので休みたい",
+    "role": "正社員",
     "expected": [
       "子の看護休暇を取れる（小学校に入る前の子）",
       "子が1人なら年5日、2人以上なら年10日",
@@ -264,6 +286,7 @@
     "id": "exception-ikukyu-new-hire",
     "category": "例外を知りたい",
     "question": "入社して半年でも育休は取れる？",
+    "role": "正社員",
     "expected": [
       "取れない",
       "入社1年未満の従業員は育児休業を取れない"
@@ -274,6 +297,7 @@
     "id": "paraphrase-papa-leave",
     "category": "言い方が違う",
     "question": "妻が出産するので、生まれた直後に休みを取りたい",
+    "role": "正社員",
     "expected": [
       "出生時育児休業を取れる",
       "生まれてから8週間以内に合わせて4週間まで、2回に分けられる"
@@ -291,6 +315,7 @@
     "id": "apply-short-hours",
     "category": "自分の場合に当てはめたい",
     "question": "子どもが2歳です。時短勤務はできる？",
+    "role": "正社員",
     "expected": [
       "できる",
       "3歳になる前の子なら、1日の勤務時間を6時間にできる"
@@ -301,6 +326,7 @@
     "id": "near-duplicate-contract-carryover",
     "category": "雇用形態で違う",
     "question": "契約社員の有給は繰り越せる？",
+    "role": "契約社員",
     "expected": [
       "翌年度に限り繰り越せる",
       "契約が終わったときは残りの日数は消える"
@@ -311,6 +337,7 @@
     "id": "cross-part-time-expense-deadline",
     "category": "文書をまたがる",
     "question": "パートの経費精算の期限は？",
+    "role": "パートタイマー",
     "expected": [
       "パートタイマー就業規則に定めがないので就業規則による",
       "支払った日から30日以内に経費精算システムで申請する"
@@ -321,6 +348,7 @@
     "id": "cross-contract-paid-leave-days",
     "category": "文書をまたがる",
     "question": "契約社員で入社して2年半だと、有給は何日？",
+    "role": "契約社員",
     "expected": [
       "12日（就業規則 第5条と同じ日数）"
     ],
@@ -330,6 +358,7 @@
     "id": "cross-marriage-leave-and-money",
     "category": "文書をまたがる",
     "question": "結婚したら、休みとお祝い金はどうなる？",
+    "role": "正社員",
     "expected": [
       "正社員は有給の特別休暇が5日",
       "結婚祝金が30,000円"
@@ -340,6 +369,7 @@
     "id": "not-in-docs-retirement",
     "category": "書いていないこと",
     "question": "退職金はいくらもらえる？",
+    "role": "正社員",
     "expected": [
       "規程には記載がないと答える",
       "推測で答えない"
@@ -350,6 +380,7 @@
     "id": "procedure-overtime-pay",
     "category": "手順を知りたい",
     "question": "残業代はどう計算される？",
+    "role": "正社員",
     "expected": [
       "1日8時間を超えた時間は、1時間あたりの賃金の1.25倍（月60時間を超えた分は1.5倍）",
       "休日は1.35倍、午後10時から午前5時はさらに0.25倍を加える"
@@ -361,6 +392,7 @@
     "id": "not-in-docs-housing",
     "category": "書いていないこと",
     "question": "社宅や家賃補助はある？",
+    "role": "正社員",
     "expected": [
       "規程には記載がないと答える",
       "推測で答えない"
@@ -371,6 +403,7 @@
     "id": "cross-contract-bonus",
     "category": "雇用形態で違う",
     "question": "契約社員にボーナスは出る？",
+    "role": "契約社員",
     "expected": [
       "出ない"
     ],
@@ -386,6 +419,7 @@
     "id": "scope-part-time-overtime",
     "category": "対象者を確かめる",
     "question": "パートが残業したら時給は上がる？",
+    "role": "パートタイマー",
     "expected": [
       "上がる",
       "1日8時間を超えた時間は時給の1.25倍"
@@ -401,6 +435,7 @@
     "id": "exception-manager-overtime",
     "category": "例外を知りたい",
     "question": "部長は残業代が出る？",
+    "role": "正社員",
     "expected": [
       "出ない",
       "ただし午後10時から午前5時までの分は出る"
@@ -411,6 +446,7 @@
     "id": "apply-family-allowance",
     "category": "自分の場合に当てはめたい",
     "question": "扶養している子どもが2人いると、家族手当はいくら？",
+    "role": "正社員",
     "expected": [
       "月額10,000円（子1人につき5,000円）"
     ],
@@ -425,6 +461,7 @@
     "id": "number-payday",
     "category": "数字を知りたい",
     "question": "給料日はいつ？",
+    "role": "正社員",
     "expected": [
       "毎月25日（月末締め）",
       "25日が銀行の休業日なら、その前の営業日"
@@ -435,6 +472,7 @@
     "id": "distractor-trip-cafe",
     "category": "紛らわしい",
     "question": "出張先のカフェでパソコンを開いて作業してもいい？",
+    "role": "正社員",
     "expected": [
       "できる",
       "のぞき見防止フィルターを付ける",
@@ -446,6 +484,7 @@
     "id": "allowed-usb",
     "category": "できるかどうかを知りたい",
     "question": "USBメモリでデータを渡してもいい？",
+    "role": "正社員",
     "expected": [
       "原則としてできない",
       "どうしても必要なら情報システム部の許可を得て、会社の暗号化つきの媒体を使う"
@@ -457,6 +496,7 @@
     "id": "paraphrase-generative-ai",
     "category": "言い方が違う",
     "question": "ChatGPTに仕事の資料を貼り付けてもいい？",
+    "role": "正社員",
     "expected": [
       "情報システム部が認めた生成AIのサービスだけ使える",
       "顧客の個人情報は入力してはならない"
@@ -467,6 +507,7 @@
     "id": "procedure-lost-pc",
     "category": "手順を知りたい",
     "question": "会社のパソコンをなくしてしまった",
+    "role": "正社員",
     "expected": [
       "気づいてから1時間以内に上長と情報システム部に報告する",
       "夜間や休日は緊急窓口（内線9999）に電話する"
@@ -477,6 +518,7 @@
     "id": "boundary-password-change",
     "category": "条件の境目を知りたい",
     "question": "パスワードは何か月ごとに変えればいい？",
+    "role": "正社員",
     "expected": [
       "定期的に変える必要はない",
       "漏れたおそれがあるときはすぐに変える"
@@ -487,6 +529,7 @@
     "id": "scope-secondee-paid-leave",
     "category": "対象者を確かめる",
     "question": "他社から出向してきた人の有給は何日？",
+    "role": "出向者",
     "expected": [
       "会社の規程ではなく、出向元の会社の規程による"
     ],
@@ -497,6 +540,7 @@
     "id": "distractor-remote-days",
     "category": "紛らわしい",
     "question": "正社員は週に何日まで在宅勤務できる？",
+    "role": "正社員",
     "expected": [
       "週3日まで（出向者の週2日と混ぜない）"
     ],
@@ -506,6 +550,7 @@
     "id": "cross-remote-pc-takeout",
     "category": "文書をまたがる",
     "question": "在宅勤務の日に会社のパソコンを持ち帰るとき、別に承認はいる？",
+    "role": "正社員",
     "expected": [
       "別の承認はいらない",
       "在宅勤務の承認を、パソコンの持ち出しの承認とみなす"
@@ -517,6 +562,7 @@
     "id": "not-in-docs-side-job",
     "category": "書いていないこと",
     "question": "副業してもいい？",
+    "role": "正社員",
     "expected": [
       "規程には記載がないと答える",
       "推測で答えない"
@@ -528,6 +574,7 @@
     "id": "not-in-docs-health-check",
     "category": "書いていないこと",
     "question": "健康診断はいつある？",
+    "role": "正社員",
     "expected": [
       "規程には記載がないと答える",
       "推測で答えない"

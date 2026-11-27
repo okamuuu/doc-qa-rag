@@ -36,7 +36,8 @@ ds_name=$(jq -r '.dataSource.name' <<<"$ds_json")
 
 # Prompt template file (first argument). Defaults to prompts/base.txt. $search_results$ is
 # replaced with the retrieved chunks; $output_format_instructions$ (a RetrieveAndGenerate
-# placeholder for citations) is removed.
+# placeholder for citations) is removed; $role$ is replaced with the question's "role" (the
+# employee type the answer is for).
 prompt_file=${1:-$dir/prompts/base.txt}
 prompt_name=$(basename "$prompt_file" .txt)
 
@@ -97,9 +98,10 @@ jq -c '.[]' "$dir/questions.json" | while read -r q; do
         file: (.value.location.s3Location.uri | split("/")[-1]), text: .value.content.text}]')
   fi
 
-  system=$(jq -rn --rawfile p "$prompt_file" --argjson r "$retrieved" '
+  system=$(jq -rn --rawfile p "$prompt_file" --argjson r "$retrieved" --arg role "$(jq -r '.role // ""' <<<"$q")" '
     ($r | map("<検索結果 \(.rank)>\n\(.text)\n</検索結果 \(.rank)>") | join("\n\n")) as $s
-    | $p | gsub("\\$search_results\\$"; $s) | gsub("\\$output_format_instructions\\$"; "")')
+    | $p | gsub("\\$search_results\\$"; $s) | gsub("\\$output_format_instructions\\$"; "")
+    | gsub("\\$role\\$"; $role)')
 
   for run in $(seq 1 "$runs"); do
     echo "answering $id (run $run)" >&2
