@@ -76,7 +76,10 @@ jq -n --arg ds "$ds_name" --arg model "$model" --arg prompt "prompts/$prompt_nam
     applies: (env.APPLIES // "" | length > 0)}' \
   >"$out/settings.json"
 
-jq -c '.[]' "$dir/questions.json" | while read -r q; do
+# ONLY="id id ..." answers only those questions (a quick look at a few answers, not a measurement).
+# NO_JUDGE=1 stops after the answers, without judge.sh and report.sh.
+jq -c --arg only "${ONLY:-}" '($only | split(" ") | map(select(length > 0))) as $ids
+  | .[] | select(($ids | length) == 0 or (.id | IN($ids[])))' "$dir/questions.json" | while read -r q; do
   id=$(jq -r '.id' <<<"$q")
   text=$(jq -r '.question' <<<"$q")
 
@@ -129,6 +132,10 @@ jq -c '.[]' "$dir/questions.json" | while read -r q; do
   done
 done
 
+if [ -n "${NO_JUDGE:-}" ]; then
+  echo "wrote $answers (not judged)" >&2
+  exit 0
+fi
 "$dir/judge.sh" "$answers" >"$out/judged.jsonl"
 "$dir/report.sh" "$out" >"$out/report.md"
 echo "wrote $out" >&2
