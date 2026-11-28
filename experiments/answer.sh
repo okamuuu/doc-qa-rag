@@ -5,6 +5,8 @@
 #
 # usage: experiments/answer.sh <material.jsonl> <question id>...
 # PROMPT_FILE picks the prompt (default experiments/prompts/base.txt), MODEL the answer model.
+# ANSWER=claude answers with the local Claude Code (`claude -p`) instead of Bedrock; MODEL is then
+# a Claude Code model name (e.g. claude-haiku-4-5-20251001).
 set -euo pipefail
 
 region=ap-northeast-1
@@ -24,10 +26,19 @@ for id in "$@"; do
   system=$(jq -rn --rawfile p "$prompt_file" --arg role "$role" --argjson r "$(jq -c '.retrieved' <<<"$line")" '
     ($r | map("<検索結果 \(.rank)>\n\(.text)\n</検索結果 \(.rank)>") | join("\n\n")) as $s
     | $p | gsub("\\$search_results\\$"; $s) | gsub("\\$role\\$"; $role) | gsub("\\$output_format_instructions\\$"; "")')
-  answer=$(aws bedrock-runtime converse --region "$region" --model-id "$model" \
-    --system "$(jq -nc --arg s "$system" '[{text: $s}]')" \
-    --messages "$(jq -nc --arg t "$(jq -r '.question' <<<"$line")" '[{role: "user", content: [{text: $t}]}]')" \
-    --inference-config '{"temperature":0,"maxTokens":1024}' \
-    --query 'output.message.content[0].text' --output text)
+  if [ "${ANSWER:-bedrock}" = claude ]; then
+    # Claude Code (`claude -p`) from an empty temporary directory, no tools. Temperature cannot be set.
+    work=$(mktemp -d)
+    answer=$(cd "$work" && claude -p --safe-mode --model "$model" --tools "" --strict-mcp-config \
+      --no-session-persistence --system-prompt "$system" --output-format json \
+      "$(jq -r '.question' <<<"$line")" | jq -r '.result')
+    rmdir "$work"
+  else
+    answer=$(aws bedrock-runtime converse --region "$region" --model-id "$model" \
+      --system "$(jq -nc --arg s "$system" '[{text: $s}]')" \
+      --messages "$(jq -nc --arg t "$(jq -r '.question' <<<"$line")" '[{role: "user", content: [{text: $t}]}]')" \
+      --inference-config '{"temperature":0,"maxTokens":1024}' \
+      --query 'output.message.content[0].text' --output text)
+  fi
   jq -c --arg a "$answer" --arg m "$model" '. + {answer: $a, answer_model: $m}' <<<"$line"
 done
