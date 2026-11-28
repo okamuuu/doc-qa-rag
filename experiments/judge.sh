@@ -22,6 +22,12 @@
 #                      --safe-mode, its own system prompt and no tools, so it sees only the
 #                      rules, the documents and the line being judged (no project files,
 #                      CLAUDE.md or memory). Claude Code cannot set the temperature.
+#
+# JUDGE_MODELS is a list of judge models, weakest first, separated by spaces (for example
+# "sonnet opus claude-fable-5-2"). Each line is judged by the first model; only when the verdict
+# is not pass, the next model judges the same line, and so on. The line passes when any model
+# passes it, and fails with the last model's reasons when none does. Every model's verdict is
+# kept in .judge.tried. Without JUDGE_MODELS, the single model JUDGE_MODEL judges.
 set -euo pipefail
 
 region=ap-northeast-1
@@ -31,6 +37,7 @@ case "$judge" in
   claude) judge_model=${JUDGE_MODEL:-sonnet} ;;
   *) echo "JUDGE must be bedrock or claude, not $judge" >&2; exit 1 ;;
 esac
+judge_models=${JUDGE_MODELS:-$judge_model}
 dir=$(cd "$(dirname "$0")" && pwd)
 docs="$dir/../infra/sample-docs"
 
@@ -124,20 +131,46 @@ articles_of() {
     done
 }
 
-# Print {model, text} for one user message: the model that ran and the judge's reply text.
+# Print {model, text} for one user message ($2) judged by one model ($1): the model that ran and
+# the judge's reply text.
 ask() {
   if [ "$judge" = claude ]; then
-    (cd "$work" && claude -p --safe-mode --model "$judge_model" --tools "" --strict-mcp-config \
-      --no-session-persistence --system-prompt "$system_text" --output-format json "$1") |
+    (cd "$work" && claude -p --safe-mode --model "$1" --tools "" --strict-mcp-config \
+      --no-session-persistence --system-prompt "$system_text" --output-format json "$2") |
       jq -c '{model: (.modelUsage // {} | keys | join(",")), text: .result}'
   else
-    aws bedrock-runtime converse --region "$region" --model-id "$judge_model" \
+    aws bedrock-runtime converse --region "$region" --model-id "$1" \
       --system "$system" \
-      --messages "$(jq -nc --arg t "$1" '[{role: "user", content: [{text: $t}]}]')" \
+      --messages "$(jq -nc --arg t "$2" '[{role: "user", content: [{text: $t}]}]')" \
       --inference-config '{"temperature":0,"maxTokens":1024}' \
       --query 'output.message.content[0].text' --output text |
-      jq -Rsc --arg m "$judge_model" '{model: $m, text: .}'
+      jq -Rsc --arg m "$1" '{model: $m, text: .}'
   fi
+}
+
+# Set $judged to the verdict of one model ($1) on one user message ($2).
+judge_with() {
+  local attempt reply used_model raw body verdict
+  # Ask again once when the call fails or the reply is not a judge object (the model sometimes
+  # writes broken JSON). A call that fails twice is kept as an error instead of stopping the run.
+  for attempt in 1 2; do
+    reply=$(ask "$1" "$2") || reply=
+    [ -n "$reply" ] || reply=$(jq -nc --arg m "$1" '{model: $m, text: "judge call failed"}')
+    used_model=$(jq -r '.model' <<<"$reply")
+    raw=$(jq -r '.text' <<<"$reply")
+    # Take the text from the first "{" to the last "}" (the judge sometimes adds words or a
+    # code fence), and keep the line even when that is not one JSON object, marked as an error.
+    body=${raw#*\{}
+    body="{${body%\}*}}"
+    # The verdict is computed here, not by the model: pass when every required point is present
+    # and nothing wrong was found. This keeps the verdict consistent with the reasons.
+    verdict=$(jq -cs 'if length == 1 and (.[0] | type) == "object" and (.[0].required | type) == "array"
+        then .[0] | .verdict = (if (.required | length > 0 and all(.present == true)) and ((.wrong // []) | length == 0)
+          then "pass" else "fail" end)
+        else error("not a judge object") end' <<<"$body" 2>/dev/null) && break
+    verdict=$(jq -nc --arg raw "$raw" '{verdict: "error", reason: "judge did not return JSON", raw: $raw}')
+  done
+  judged=$(jq -nc --argjson j "$verdict" --arg m "$used_model" '$j + {model: $m}')
 }
 
 while read -r line; do
@@ -165,25 +198,18 @@ $user"
     jq -c --slurpfile j "$key" '. + {judge: ($j[0] + {copied: true})}' <<<"$line"
     continue
   fi
-  echo "judging $(jq -r '"\(.id) (run \(.run // 1))"' <<<"$line")" >&2
-  # Ask again once when the reply is not a judge object (the model sometimes writes broken JSON).
-  for attempt in 1 2; do
-    reply=$(ask "$user")
-    used_model=$(jq -r '.model' <<<"$reply")
-    raw=$(jq -r '.text' <<<"$reply")
-    # Take the text from the first "{" to the last "}" (the judge sometimes adds words or a
-    # code fence), and keep the line even when that is not one JSON object, marked as an error.
-    body=${raw#*\{}
-    body="{${body%\}*}}"
-    # The verdict is computed here, not by the model: pass when every required point is present
-    # and nothing wrong was found. This keeps the verdict consistent with the reasons.
-    verdict=$(jq -cs 'if length == 1 and (.[0] | type) == "object" and (.[0].required | type) == "array"
-        then .[0] | .verdict = (if (.required | length > 0 and all(.present == true)) and ((.wrong // []) | length == 0)
-          then "pass" else "fail" end)
-        else error("not a judge object") end' <<<"$body" 2>/dev/null) && break
-    verdict=$(jq -nc --arg raw "$raw" '{verdict: "error", reason: "judge did not return JSON", raw: $raw}')
+  # Go up the list of models until one passes the line. The verdict kept is the first pass, or
+  # the last model's when none passes.
+  tried='[]'
+  for m in $judge_models; do
+    echo "judging $(jq -r '"\(.id) (run \(.run // 1))"' <<<"$line") with $m" >&2
+    judge_with "$m" "$user"
+    tried=$(jq -c --argjson j "$judged" '. + [$j | {model, verdict, reason}]' <<<"$tried")
+    if [ "$(jq -r '.verdict' <<<"$judged")" = pass ]; then break; fi
   done
-  judged=$(jq -nc --argjson j "$verdict" --arg m "$used_model" '$j + {model: $m}')
+  if [ "$judge_models" != "${judge_models%% *}" ]; then
+    judged=$(jq -c --argjson t "$tried" '. + {tried: $t}' <<<"$judged")
+  fi
   # A reply that was not JSON is not kept, so the next identical line asks the judge again.
   [ "$(jq -r '.verdict' <<<"$judged")" = error ] || printf '%s\n' "$judged" >"$key"
   jq -c --argjson j "$judged" '. + {judge: $j}' <<<"$line"

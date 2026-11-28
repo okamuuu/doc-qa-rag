@@ -135,14 +135,33 @@ PROMPT_FILE=experiments/results/2026-11-28-prompt-tries/prompt-f.txt experiments
 - 残っている ×：グリーン車（部長以上の場合を落とした。009 では ○）、出産（確認用。「人事部に書面で」）
 - 013 の「人手で確かめた値」は、Claude Code（Fable）が答えと原文を読んで決めた値で、ユーザーが確かめたものではない。fail の 6 問と pass の 13 問を読んだ。残りの pass 29 問は、採点のモデル（Sonnet）の pass のまま
 - ユーザーが決めたこと（2026-11-28）：採点は Fable の判定でよい。これで、必須の要点が引用の中だけにある答え（宿泊費の「実費」、パートの経費精算の「経費精算システムで」）は ○ と数え、013 は合格（調整用 36/37、確認用 10/11）
-- **次の会話でやること：013 の答え 48 問を、Fable を採点のモデルにして採点する**（ユーザーの指示）。この会話では 4 問目で失敗して止まった（exit 1。エラーの文は出力になく、原因は調べていない）。3 問分だけの途中の結果が `results/2026-11-28-docs-article-glossary-links-top10-applies-prompt-quote-first/judged-fable.jsonl` にある（やり直すと上書きされる）。Sonnet の結果は同じフォルダの `judged.jsonl`。使ったコマンド：
+- Fable だけで 48 問を採点する試しは、4 問目で失敗して止まった（exit 1）。5 つ目の会話で 4 問目だけをやり直すと、失敗せずに pass が出た。原因は分かっていない。3 問分だけの途中の結果が `results/2026-11-28-docs-article-glossary-links-top10-applies-prompt-quote-first/judged-fable.jsonl` にある
+- **ユーザーが決めたこと（2026-11-28、5 つ目の会話）：採点は、モデルを順に上げる。** まず Sonnet で採点し、pass でなければ Opus、それでも pass でなければ Fable で採点する。どれか 1 つが pass にしたら ○、3 つとも pass にしなければ × と数える。上の「Fable だけで 48 問を採点する」は、これに替える
 
   ```
-  JUDGE=claude JUDGE_MODEL=claude-fable-5-2 JUDGE_DOCS=material experiments/judge.sh experiments/results/2026-11-28-docs-article-glossary-links-top10-applies-prompt-quote-first/answers.jsonl > experiments/results/2026-11-28-docs-article-glossary-links-top10-applies-prompt-quote-first/judged-fable.jsonl
+  make experiment JUDGE=claude JUDGE_MODELS="sonnet opus claude-fable-5-2" JUDGE_DOCS=material ...
+  JUDGE=claude JUDGE_MODELS="sonnet opus claude-fable-5-2" JUDGE_DOCS=material experiments/judge.sh answers.jsonl > judged.jsonl
   ```
 
-  終わったら、Sonnet の採点、この会話での Claude Code の判定（[cycles/013-quote-first.md](cycles/013-quote-first.md)）と比べる
+  - `judged.jsonl` の `.judge` は、pass にしたモデルの結果（どれも pass にしなければ、最後のモデルの結果）。各モデルの結果は `.judge.tried` に残る
+  - モデルの呼び出しが 2 回続けて失敗した行は、止まらずに `error` として残る（前は、そこで全体が止まった）
+  - 013 の答えのうち、Sonnet が fail にした 6 問で動かした（48 問では動かしていない。結果のファイルは残していない）：
+
+    | 質問 | Sonnet | Opus | Fable | 結果 | 013 の人手で確かめた値 |
+    |---|---|---|---|---|---|
+    | 出張の宿泊費 | pass | - | - | ○ | ○ |
+    | パートの宿泊費 | pass | - | - | ○ | ○ |
+    | 契約社員の在宅勤務 | pass | - | - | ○ | ○ |
+    | 家族手当（子 2 人） | fail | fail | pass | ○ | ○ |
+    | グリーン車 | fail | fail | fail | × | × |
+    | 出産（確認用） | fail | fail | fail | × | × |
+
+  - 6 問とも、013 の人手で確かめた値と同じになった。残りの 42 問が Sonnet の pass のままなら、調整用 36/37、確認用 10/11 で、013 の数と同じ
+  - 3 問は、同じ答えを Sonnet が前は fail、今回は pass にした。モデルを上げなくても、採点をやり直すだけで結果が変わる
+  - この方式が直すのは、誤った fail だけ。誤った pass（計算の誤り、除外を当てはまらない条に当てはめた誤りの見逃し）は、上のモデルに回らないので、そのまま ○ に数える
 - トークンの消費は、採点よりも会話の長さが大きかった。この会話は 166k トークンになり、道具を 1 回使うたびに全体を読み直して、合計で約 570 万トークンを読んだ（hook の数字）
+- 5 つ目の会話で、会話の記録から数えた：どの会話も、何もしないうちから約 60k トークンで始まる。上の約 570 万（数え直すと 606 万、50 回）のうち、約 300 万は開始時の分を読み直した量。読んだ合計の 95% 以上は、キャッシュからの読み出し
+- 開始時の量を減らすため、`.claude/settings.local.json`（git の対象外）に `"disableClaudeAiConnectors": true` と `"syncClaudeAiPlugins": false` を足した。このプロジェクトで使っていない外部サービスの接続 5 つ（ElevenLabs、higgsfield、Gmail、Google Calendar、Claude Docs）が外れた。開始時の量がいくつになったかは、まだ測っていない（次の新しい会話の最初の値で分かる）。プラグインとスキルの一覧は、そのまま
 - `judge.sh` の採点の指示には、引用をどう扱うかを書いていない。採点のモデルは、上の 2 問で結果が分かれた（まだ直していない）
 - cycle 012（形 d と、回答の評価）は、2 つ目の会話の引き継ぎのまま、途中
 

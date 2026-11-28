@@ -69,7 +69,7 @@
 | 指標 | 評価の中の 1 つ 1 つの数（例：根拠の条が全部上位 10 件に入る数） | metric |
 | 基準 | 変更を比べる元にする、最初の設定とその結果（[baseline.md](experiments/baseline.md)） | baseline |
 | 回答のモデル | 材料を見て答えを書くモデル。既定は Bedrock の Claude Haiku 4.5（`run.sh`、`answer.sh` の `MODEL`）。cycle 006 と 007 の下調べでは、手元の Haiku 5.5 と Opus 5.5 を使った | generator |
-| 採点 / 採点のモデル | 答えに必須の要点が入っていて、規程の原文と食い違うことがないかを見ること。それをするモデル（`judge.sh`。`JUDGE=claude` で Claude Code の Sonnet、既定は Bedrock の Sonnet 4.6）。スタート地点からは `JUDGE=claude` で採点している | grading / LLM-as-a-judge |
+| 採点 / 採点のモデル | 答えに必須の要点が入っていて、規程の原文と食い違うことがないかを見ること。それをするモデル（`judge.sh`。`JUDGE=claude` で Claude Code の Sonnet、既定は Bedrock の Sonnet 4.6）。スタート地点からは `JUDGE=claude` で採点している。2026-11-28 からは、モデルを順に上げる（`JUDGE_MODELS="sonnet opus claude-fable-5-2"`）：Sonnet が pass にしなければ Opus、それも pass にしなければ Fable が採点し、どれか 1 つが pass にしたら ○、どれも pass にしなければ × | grading / LLM-as-a-judge |
 | 採点の指示 | 採点のモデルに渡す指示（`judge.sh` の中の文） | grading prompt |
 | pass / fail | 採点のモデルの結果 | pass / fail |
 | ○ / × | 人手で確かめた後の、最終の結果。表に出す数はこちら | - |
