@@ -59,6 +59,16 @@ if [ -n "$material_file" ]; then
   results_per_query=$(jq -s 'map(.retrieved | length) | max' "$material_file")
 fi
 
+# ROLE_FILTER=n drops, from the chunks of MATERIAL_FILE, the articles that do not concern the
+# question's "role" (the "related" column of infra/scripts/applicability.tsv: the article's own
+# row, or else the document's "*" row), then keeps the first n of what is left and renumbers them.
+# Give it a material file deeper than n, so lower chunks can move up.
+role_filter=${ROLE_FILTER:-}
+if [ -n "$role_filter" ]; then
+  [ -n "$material_file" ] || { echo "ROLE_FILTER needs MATERIAL_FILE" >&2; exit 1; }
+  results_per_query=$role_filter
+fi
+
 # LABEL (optional) names a variant that the data source name does not show, such as a change
 # in how documents are split. It is added to the directory name so results are not overwritten.
 out="$dir/results/$(date +%Y-%m-%d)-$ds_name${LABEL:+-$LABEL}${oracle:+-oracle}-prompt-$prompt_name"
@@ -73,7 +83,7 @@ jq -n --arg ds "$ds_name" --arg model "$model" --arg prompt "prompts/$prompt_nam
   '{date: (now | strftime("%Y-%m-%d")), data_source: $ds, chunking: $chunking, embedding: $embedding,
     answer_model: $model, results_per_query: $k, temperature: $t, runs: $runs, prompt: $prompt, label: env.LABEL,
     oracle: (env.ORACLE // "" | length > 0), material_file: (env.MATERIAL_FILE // null),
-    applies: (env.APPLIES // "" | length > 0)}' \
+    applies: (env.APPLIES // "" | length > 0), role_filter: (env.ROLE_FILTER // null)}' \
   >"$out/settings.json"
 
 # ONLY="id id ..." answers only those questions (a quick look at a few answers, not a measurement).
@@ -100,6 +110,15 @@ jq -c --arg only "${ONLY:-}" '($only | split(" ") | map(select(length > 0))) as 
       --retrieval-configuration "{\"vectorSearchConfiguration\":{\"numberOfResults\":$results_per_query}}" |
       jq -c '[.retrievalResults | to_entries[] | {rank: (.key + 1), score: .value.score,
         file: (.value.location.s3Location.uri | split("/")[-1]), text: .value.content.text}]')
+  fi
+
+  if [ -n "$role_filter" ]; then
+    retrieved=$(jq -c --rawfile tsv "$dir/../infra/scripts/applicability.tsv" --argjson n "$role_filter" \
+      --arg role "$(jq -r '.role // ""' <<<"$q")" '
+      ($tsv | split("\n")[1:] | map(select(length > 0) | split("\t") | {key: "\(.[0])_\(.[1])", value: (.[3] | split(","))}) | from_entries) as $rel
+      | [.[] | select((.file | rtrimstr(".md") | split("_")) as $f
+          | ($rel["\($f[0])_\($f[1])"] // $rel["\($f[0])_*"] // []) | index($role))][:$n]
+      | to_entries | map(.value + {rank: (.key + 1)})' <<<"$retrieved")
   fi
 
   # APPLIES=1 adds to each chunk, just above its article heading, one line saying which employee

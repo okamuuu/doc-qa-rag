@@ -2,8 +2,13 @@
 # Judge answers with an LLM. Reads answer lines (JSONL with question, expected, source, support,
 # answer) from the file given as the first argument and prints them with a "judge" field added.
 #
-# The judge sees the original documents (infra/sample-docs), not the retrieved chunks, so the
-# verdict does not depend on how documents are chunked or what was retrieved.
+# JUDGE_DOCS picks which rule text the judge sees:
+#   all (default)  every document in infra/sample-docs, the same for every line, so the verdict
+#                  does not depend on how documents are chunked or what was retrieved
+#   material       only the articles that matter for the line: the ones given to the answer model
+#                  (.retrieved[].file) and the question's source and supporting articles, as
+#                  written by split-articles.sh (without anything run.sh added to the chunks).
+#                  About a quarter of the text of "all".
 #
 # JUDGE picks who judges:
 #   bedrock (default)  Converse on Amazon Bedrock, temperature 0
@@ -23,9 +28,22 @@ esac
 dir=$(cd "$(dirname "$0")" && pwd)
 docs="$dir/../infra/sample-docs"
 
-corpus=$(for f in "$docs"/*.md; do printf '<文書 name="%s">\n%s\n</文書>\n\n' "$(basename "$f")" "$(cat "$f")"; done)
+judge_docs=${JUDGE_DOCS:-all}
+case "$judge_docs" in
+  all)
+    corpus=$(for f in "$docs"/*.md; do printf '<文書 name="%s">\n%s\n</文書>\n\n' "$(basename "$f")" "$(cat "$f")"; done)
+    intro='下に、すべての規程の原文があります。'
+    ;;
+  material)
+    articles=$(mktemp -d)
+    "$dir/../infra/scripts/split-articles.sh" "$docs" "$articles" 2>/dev/null
+    corpus=
+    intro='質問ごとに、その質問に関係する規程の条の原文が渡されます（回答した人に渡した条と、根拠の条）。渡された条にないことは、原文にないことに数えます。'
+    ;;
+  *) echo "JUDGE_DOCS must be all or material, not $judge_docs" >&2; exit 1 ;;
+esac
 
-rules='あなたは、社内規程についての質問への答えを判定する判定者です。下に、すべての規程の原文があります。
+rules='あなたは、社内規程についての質問への答えを判定する判定者です。'"$intro"'
 
 判定の決まり：
 - 答えが文書にある質問（「必ず要る要点」がある質問）：
@@ -52,8 +70,12 @@ pass か fail かは、あなたは書かない。次の 2 つを書けば、決
 出力は、次の順で、次の形の JSON だけにする（コードブロックや説明は付けない）：
 {"required": [{"point": "必ず要る要点", "present": true}], "wrong": [{"claim": "答えの中の、原文と食い違うこと・原文にないこと", "kind": "食い違い または 原文にない", "quote": "食い違いのときは根拠の原文（文書の名前と条つき）。原文にないときは空"}], "reason": "required と wrong の中身を 1 文でまとめる"}'
 
-system=$(jq -nc --arg c "$corpus" --arg r "$rules" \
-  '[{text: ("規程の原文：\n\n" + $c)}, {cachePoint: {type: "default"}}, {text: $r}]')
+if [ "$judge_docs" = all ]; then
+  system=$(jq -nc --arg c "$corpus" --arg r "$rules" \
+    '[{text: ("規程の原文：\n\n" + $c)}, {cachePoint: {type: "default"}}, {text: $r}]')
+else
+  system=$(jq -nc --arg r "$rules" '[{text: $r}]')
+fi
 system_text=$(jq -r 'map(.text // empty) | join("\n\n")' <<<"$system")
 
 # Verdicts already given in this run, one file per message sent to the judge. When a later line
@@ -64,7 +86,21 @@ work=
 if [ "$judge" = claude ]; then
   work=$(mktemp -d)
 fi
-trap 'rm -rf "$seen"; [ -z "$work" ] || rmdir "$work"' EXIT
+trap 'rm -rf "$seen" "${articles:-}"; [ -z "$work" ] || rmdir "$work"' EXIT
+
+# Print the articles that matter for one line (JUDGE_DOCS=material): the files given to the answer
+# model, then the source and supporting articles that were not among them.
+# "a.md 第2条 / 第9条 / b.md 第5条" names a_第2条.md a_第9条.md b_第5条.md.
+articles_of() {
+  jq -r 'def files: if . == null then [] else split(" / ") | reduce .[] as $p ({file: null, out: []};
+        ($p | capture("^(?:(?<f>\\S+)\\.md )?(?<a>第[0-9]+条)$")) as $c
+        | ($c.f // .file) as $f | .file = $f | .out += ["\($f)_\($c.a).md"]) | .out end;
+    ([.retrieved[]?.file] + (.source | files) + (.support.source | files)) | unique | .[]' <<<"$1" |
+    while read -r f; do
+      [ -f "$articles/$f" ] || { echo "no article file $f" >&2; exit 1; }
+      printf '<条 file="%s">\n%s\n</条>\n\n' "$f" "$(cat "$articles/$f")"
+    done
+}
 
 # Print {model, text} for one user message: the model that ran and the judge's reply text.
 ask() {
@@ -87,6 +123,13 @@ while read -r line; do
     "質問：\(.question)\n\n" + (if .role then "対象の身分：\(.role)\n\n" else "" end) + "必ず要る要点：\n\(.expected | map("- " + .) | join("\n"))\n\n" +
     "あるとよい要点：\n\((.support.expected // []) | if length == 0 then "（なし）" else map("- " + .) | join("\n") end)\n\n" +
     "根拠の条：\(.source // "（文書にない）")\n\n答え：\n\(.answer)"' <<<"$line")
+  if [ "$judge_docs" = material ]; then
+    user="規程の原文（この質問に関係する条）：
+
+$(articles_of "$line")
+
+$user"
+  fi
   key=$seen/$(shasum -a 256 <<<"$user" | cut -d' ' -f1)
   if [ -f "$key" ]; then
     echo "copying $(jq -r '"\(.id) (run \(.run // 1))"' <<<"$line")" >&2
