@@ -15,12 +15,15 @@ material=${1:?usage: answer.sh <material.jsonl> <question id>...}
 shift
 
 for id in "$@"; do
-  line=$(jq -c --arg id "$id" 'select(.id == $id)' "$material")
+  # First match only: an answers.jsonl with several runs per question can be used as the material.
+  line=$(jq -cn --arg id "$id" 'first(inputs | select(.id == $id))' "$material")
   [ -n "$line" ] || { echo "no material for $id" >&2; exit 1; }
   echo "answering $id" >&2
-  system=$(jq -rn --rawfile p "$prompt_file" --argjson r "$(jq -c '.retrieved' <<<"$line")" '
+  # $role$ is the target role: from the material line, or from questions.json when the line has none.
+  role=$(jq -r --arg id "$id" --argjson l "$line" '$l.role // (.[] | select(.id == $id) | .role) // "正社員"' "$dir/questions.json")
+  system=$(jq -rn --rawfile p "$prompt_file" --arg role "$role" --argjson r "$(jq -c '.retrieved' <<<"$line")" '
     ($r | map("<検索結果 \(.rank)>\n\(.text)\n</検索結果 \(.rank)>") | join("\n\n")) as $s
-    | $p | gsub("\\$search_results\\$"; $s) | gsub("\\$output_format_instructions\\$"; "")')
+    | $p | gsub("\\$search_results\\$"; $s) | gsub("\\$role\\$"; $role) | gsub("\\$output_format_instructions\\$"; "")')
   answer=$(aws bedrock-runtime converse --region "$region" --model-id "$model" \
     --system "$(jq -nc --arg s "$system" '[{text: $s}]')" \
     --messages "$(jq -nc --arg t "$(jq -r '.question' <<<"$line")" '[{role: "user", content: [{text: $t}]}]')" \
