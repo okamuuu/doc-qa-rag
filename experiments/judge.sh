@@ -116,7 +116,7 @@ articles_of() {
         | [$t | split("\n")[1:][] | select(. != "") | split("\t")
            | select((.[1] | split(",")) as $have | ($have | index("*")) or any($want[]; . as $w | $have | index($w)))
            | .[0]]
-      else [.retrieved[]?.file] end)
+      else [.retrieved[]? | .file, .linked[]?.file] end)
     + (.source | files) + (.support.source | files) | unique | .[]' <<<"$1" |
     while read -r f; do
       [ -f "$articles/$f" ] || { echo "no article file $f" >&2; exit 1; }

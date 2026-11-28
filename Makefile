@@ -37,8 +37,8 @@ sync: ## ベクトル化：文書のバケットのチャンクを Knowledge Bas
 experiment: ## experiments/questions.json の質問に RUNS 回（既定 3）答えさせて採点し、結果を experiments/results に書く（PROMPT_FILE=ファイル でプロンプトを変える。既定は experiments/prompts/base.txt。K=数 で回答のモデルに渡すチャンクの数を変える。既定は 5。JUDGE=claude で Claude Code に採点させる。既定は bedrock。MODEL=モデルID で回答のモデルを変える。既定は Haiku 4.5。ORACLE=1 で検索を使わず、根拠の条のチャンクだけを渡す。MATERIAL_FILE=ファイル で検索を使わず、make retrieval MATERIAL=数 が書き出したチャンクを渡す。APPLIES=1 で各チャンクに、その条が当てはまる身分の 1 行を足す。JUDGE_DOCS=material で採点のモデルに、規程の全文ではなく、材料の条と根拠の条だけを渡す。ROLE_FILTER=数 で MATERIAL_FILE のチャンクから、対象の身分に関係しない条を外し、残りの上から 数 件を渡す）
 	LABEL=$(LABEL) RUNS=$(RUNS) K=$(K) JUDGE=$(JUDGE) MODEL=$(MODEL) ORACLE=$(ORACLE) MATERIAL_FILE=$(MATERIAL_FILE) APPLIES=$(APPLIES) JUDGE_DOCS=$(JUDGE_DOCS) ROLE_FILTER=$(ROLE_FILTER) experiments/run.sh $(PROMPT_FILE)
 
-retrieval: ## 回答は作らず検索だけを試し、根拠の条の順位と正解との差を experiments/results に書く（experiment と retrieval は LABEL=名前 で結果のファイル名に名前を足す。DEPTH=数 で調べる深さを変える。既定は 20、全部なら 100。MATERIAL=数 で上位の中身を書き出す。GLOSSARY=1 で用語集の規程の言葉を質問に足してから検索する。LINKS=1 で上位のチャンクに、つながっている条を足す）
-	LABEL=$(LABEL) DEPTH=$(DEPTH) MATERIAL=$(MATERIAL) GLOSSARY=$(GLOSSARY) LINKS=$(LINKS) LINKS_TOP=$(LINKS_TOP) LINKS_SKIP_NAMED=$(LINKS_SKIP_NAMED) experiments/retrieval.sh
+retrieval: ## 回答は作らず検索だけを試し、根拠の条の順位と正解との差を experiments/results に書く（experiment と retrieval は LABEL=名前 で結果のファイル名に名前を足す。DEPTH=数 で調べる深さを変える。既定は 20、全部なら 100。MATERIAL=数 で上位の中身を書き出す。GLOSSARY=1 で用語集の規程の言葉を質問に足してから検索する。LINKS=1 で上位のチャンクに、つながっている条を足す。LINKS_NO_BASIS=1 で applicability.tsv の basis の列の条は足さない。LINKS_MERGE=1 で、足す条を別のチャンクにせず、指した条のチャンクに繋げる）
+	LABEL=$(LABEL) DEPTH=$(DEPTH) MATERIAL=$(MATERIAL) GLOSSARY=$(GLOSSARY) LINKS=$(LINKS) LINKS_TOP=$(LINKS_TOP) LINKS_SKIP_NAMED=$(LINKS_SKIP_NAMED) LINKS_NO_BASIS=$(LINKS_NO_BASIS) LINKS_MERGE=$(LINKS_MERGE) experiments/retrieval.sh
 
 # The Lambda that CDK creates for autoDeleteObjects makes its own log group at run time,
 # outside the stack, so cdk destroy leaves it behind. Delete it here too.

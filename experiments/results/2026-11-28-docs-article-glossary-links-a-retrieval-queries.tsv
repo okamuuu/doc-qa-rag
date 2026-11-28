@@ -1,0 +1,49 @@
+id	question	rewritten
+procedure-paid-leave	有給の申請はどうすればいい？	有給の申請はどうすればいい？ 年次有給休暇
+number-hotel	出張の宿泊費はいくらまで？	出張の宿泊費はいくらまで？
+apply-paid-leave-days	入社して2年半だと、有給は何日？	入社して2年半だと、有給は何日？ 年次有給休暇
+exception-sudden-sick	熱が出て、今日急に休みたい	熱が出て、今日急に休みたい
+allowed-remote-every-day	毎日在宅勤務してもいい？	毎日在宅勤務してもいい？
+boundary-green-car	片道2時間の出張でグリーン車に乗れる？	片道2時間の出張でグリーン車に乗れる？
+paraphrase-marriage-leave	結婚したら何日休める？	結婚したら何日休める？
+number-bonus-date	賞与はいつ出る？	賞与はいつ出る？
+cross-part-time-paid-leave	アルバイトも有給は同じ？	アルバイトも有給は同じ？ 年次有給休暇
+near-duplicate-contract-marriage-leave	契約社員が結婚したら何日休める？	契約社員が結婚したら何日休める？
+distractor-marriage-money	結婚したらお祝い金はもらえる？	結婚したらお祝い金はもらえる？ 結婚祝金
+near-duplicate-part-time-marriage-money	パートが結婚したら祝い金はいくら？	パートが結婚したら祝い金はいくら？
+scope-part-time-hotel	パートの出張の宿泊費はいくらまで？	パートの出張の宿泊費はいくらまで？
+number-manager-hotel-tokyo	部長が東京に出張したら、宿泊費の上限は？	部長が東京に出張したら、宿泊費の上限は？
+exception-manager-green-car	部長は1時間の出張でもグリーン車に乗れる？	部長は1時間の出張でもグリーン車に乗れる？
+number-overseas-per-diem	海外出張の日当はいくら？	海外出張の日当はいくら？
+procedure-travel-settlement	出張の精算はいつまでにすればいい？	出張の精算はいつまでにすればいい？
+cross-contract-remote	契約社員は在宅勤務できる？	契約社員は在宅勤務できる？
+allowed-remote-cafe	カフェで在宅勤務してもいい？	カフェで在宅勤務してもいい？
+allowed-remote-own-pc	自分のパソコンで在宅勤務してもいい？	自分のパソコンで在宅勤務してもいい？
+number-remote-allowance	在宅勤務手当はいくら？	在宅勤務手当はいくら？
+paraphrase-ikukyu	育休はいつまで取れる？	育休はいつまで取れる？ 育児休業
+paraphrase-child-fever	子どもが熱を出したので休みたい	子どもが熱を出したので休みたい
+exception-ikukyu-new-hire	入社して半年でも育休は取れる？	入社して半年でも育休は取れる？ 育児休業
+paraphrase-papa-leave	妻が出産するので、生まれた直後に休みを取りたい	妻が出産するので、生まれた直後に休みを取りたい
+apply-short-hours	子どもが2歳です。時短勤務はできる？	子どもが2歳です。時短勤務はできる？ 短時間勤務
+near-duplicate-contract-carryover	契約社員の有給は繰り越せる？	契約社員の有給は繰り越せる？ 年次有給休暇
+cross-part-time-expense-deadline	パートの経費精算の期限は？	パートの経費精算の期限は？
+cross-contract-paid-leave-days	契約社員で入社して2年半だと、有給は何日？	契約社員で入社して2年半だと、有給は何日？ 年次有給休暇
+cross-marriage-leave-and-money	結婚したら、休みとお祝い金はどうなる？	結婚したら、休みとお祝い金はどうなる？ 結婚祝金
+not-in-docs-retirement	退職金はいくらもらえる？	退職金はいくらもらえる？
+procedure-overtime-pay	残業代はどう計算される？	残業代はどう計算される？ 時間外勤務手当
+not-in-docs-housing	社宅や家賃補助はある？	社宅や家賃補助はある？
+cross-contract-bonus	契約社員にボーナスは出る？	契約社員にボーナスは出る？ 賞与
+scope-part-time-overtime	パートが残業したら時給は上がる？	パートが残業したら時給は上がる？ 時間外勤務手当
+exception-manager-overtime	部長は残業代が出る？	部長は残業代が出る？ 時間外勤務手当
+apply-family-allowance	扶養している子どもが2人いると、家族手当はいくら？	扶養している子どもが2人いると、家族手当はいくら？
+number-payday	給料日はいつ？	給料日はいつ？ 賃金 支払日
+distractor-trip-cafe	出張先のカフェでパソコンを開いて作業してもいい？	出張先のカフェでパソコンを開いて作業してもいい？
+allowed-usb	USBメモリでデータを渡してもいい？	USBメモリでデータを渡してもいい？ 外部記憶媒体
+paraphrase-generative-ai	ChatGPTに仕事の資料を貼り付けてもいい？	ChatGPTに仕事の資料を貼り付けてもいい？ 生成AI
+procedure-lost-pc	会社のパソコンをなくしてしまった	会社のパソコンをなくしてしまった
+boundary-password-change	パスワードは何か月ごとに変えればいい？	パスワードは何か月ごとに変えればいい？
+scope-secondee-paid-leave	他社から出向してきた人の有給は何日？	他社から出向してきた人の有給は何日？ 年次有給休暇
+distractor-remote-days	正社員は週に何日まで在宅勤務できる？	正社員は週に何日まで在宅勤務できる？
+cross-remote-pc-takeout	在宅勤務の日に会社のパソコンを持ち帰るとき、別に承認はいる？	在宅勤務の日に会社のパソコンを持ち帰るとき、別に承認はいる？
+not-in-docs-side-job	副業してもいい？	副業してもいい？
+not-in-docs-health-check	健康診断はいつある？	健康診断はいつある？

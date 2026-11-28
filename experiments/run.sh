@@ -127,15 +127,18 @@ jq -c --arg only "${ONLY:-}" '($only | split(" ") | map(select(length > 0))) as 
   if [ -n "${APPLIES:-}" ]; then
     retrieved=$(jq -c --rawfile tsv "$dir/../infra/scripts/applicability.tsv" '
       ($tsv | split("\n")[1:] | map(select(length > 0) | split("\t") | {key: "\(.[0])_\(.[1])", value: .[2]}) | from_entries) as $t
-      | map((.file | rtrimstr(".md") | split("_")) as $f
+      | def applies: (.file | rtrimstr(".md") | split("_")) as $f
         | ($t["\($f[0])_\($f[1])"] // $t["\($f[0])_*"]) as $target
         | if $target then .text |= (split("\n") as $l | ($l | map(startswith("### ")) | index(true)) as $i
             | if $i then $l[:$i] + ["この条が当てはまる身分：\($target)"] + $l[$i:] | join("\n") else . end)
-          else . end)' <<<"$retrieved")
+          else . end;
+      map(applies | if .linked then .linked |= map(applies) else . end)' <<<"$retrieved")
   fi
 
+  # A chunk with "linked" articles (retrieval.sh LINKS_MERGE) is given as one search result: its
+  # own text, then each article it refers to under a line saying so.
   system=$(jq -rn --rawfile p "$prompt_file" --argjson r "$retrieved" --arg role "$(jq -r '.role // ""' <<<"$q")" '
-    ($r | map("<検索結果 \(.rank)>\n\(.text)\n</検索結果 \(.rank)>") | join("\n\n")) as $s
+    ($r | map("<検索結果 \(.rank)>\n\(.text)\((.linked // []) | map("\n\n【上の条が指している条】\n" + .text) | join(""))\n</検索結果 \(.rank)>") | join("\n\n")) as $s
     | $p | gsub("\\$search_results\\$"; $s) | gsub("\\$output_format_instructions\\$"; "")
     | gsub("\\$role\\$"; $role)')
 

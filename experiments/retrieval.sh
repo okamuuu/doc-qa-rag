@@ -64,6 +64,10 @@ role_of() { # question -> employee type or empty
 # part-timer). What was added per question is written to <report>-links.tsv.
 # LINKS_SKIP_NAMED=1 does not add (2) when the article body (without the chunk header) already
 # names the employee type, e.g. 賃金規程 第9条 "契約社員…には支給しない" for a contract employee.
+# LINKS_NO_BASIS=1 does not add (2) at all, so the table is not used.
+# LINKS_MERGE=1 does not insert a linked article as a result of its own: it is attached to the
+# result that links to it (in "linked"), and taken out of its own rank. It does not use up one of
+# the top k, and it counts as retrieved at the rank of the result it is attached to.
 links_top=${LINKS_TOP:-5}
 basis=$(awk -F'\t' 'NR > 1 && $5 != "-" { print $1 "\t" $2 "\t" $5 }' "$dir/../infra/scripts/applicability.tsv" |
   jq -R -s -c 'split("\n") | map(select(. != "") | split("\t")) | map({key: "\(.[0])\t\(.[1])",
@@ -72,14 +76,16 @@ links=$(mktemp)
 add_links() { # employee type, id; reads a Retrieve response on stdin
   local out
   out=$(jq -c --arg role "$1" --argjson basis "$basis" --argjson n "$links_top" \
-    --argjson skip_named "$([ -n "${LINKS_SKIP_NAMED:-}" ] && echo true || echo false)" '
+    --argjson skip_named "$([ -n "${LINKS_SKIP_NAMED:-}" ] && echo true || echo false)" \
+    --argjson no_basis "$([ -n "${LINKS_NO_BASIS:-}" ] && echo true || echo false)" \
+    --argjson merge "$([ -n "${LINKS_MERGE:-}" ] && echo true || echo false)" '
     def file: .location.s3Location.uri | split("/")[-1];
     def doc_art: file | capture("^(?<d>.+)_(?<a>第[0-9]+条)\\.md$");
     def refs: [.content.text | scan("(パートタイマー就業規則|契約社員就業規則|育児・介護休業規程|情報セキュリティ規程|慶弔見舞金規程|出向者取扱規程|在宅勤務規程|就業規則|賃金規程|旅費規程) (第[0-9]+条)") | "\(.[0])_\(.[1]).md"];
     # The article text without the chunk header (title, scope, chapter, article heading lines).
     def body: (.content.text | split("\n")) as $l | ([$l | to_entries[] | select(.value | startswith("### ")) | .key] | first) as $h
       | if $h == null then .content.text else $l[($h + 1):] | join("\n") end;
-    def based: if $role == "" then []
+    def based: if $no_basis or $role == "" then []
       elif $skip_named and (body | contains($role)) then []
       else doc_art as $x
       | [($basis["\($x.d)\t\($x.a)"] // $basis["\($x.d)\t*"] // {})[$role] // empty] end;
@@ -89,7 +95,9 @@ add_links() { # employee type, id; reads a Retrieve response on stdin
     | (reduce ($r[0:$n][]) as $c ({out: [], seen: $top, added: []};
         ([$c | refs[], based[]] | map(select(. as $f | $by[$f] != null))) as $l
         | .out += [$c]
-        | reduce $l[] as $f (.; if (.seen | index($f)) then . else .out += [$by[$f]] | .seen += [$f] | .added += [$f] end))) as $acc
+        | reduce $l[] as $f (.; if (.seen | index($f)) then . else
+            (if $merge then .out[-1].linked += [$by[$f]] else .out += [$by[$f]] end)
+            | .seen += [$f] | .added += [$f] end))) as $acc
     | {retrievalResults: ($acc.out + [$r[$n:][] | select(file as $f | $acc.added | index($f) | not)]), added: $acc.added}')
   jq -r --arg id "$2" '"\($id)\t\(.added | join(","))"' <<<"$out" >>"$links"
   jq -c '{retrievalResults}' <<<"$out"
@@ -118,7 +126,8 @@ jq -c '.[] | select(.source != null or (env.MATERIAL // "") != "")' "$dir/questi
   # to <report>-material.jsonl, for experiments/answer.sh and run.sh (MATERIAL_FILE).
   if [ -n "${MATERIAL:-}" ]; then
     jq -c --argjson q "$q" --argjson k "$MATERIAL" '$q + {retrieved: [.retrievalResults[0:$k] | to_entries[]
-      | {rank: (.key + 1), score: .value.score, file: (.value.location.s3Location.uri | split("/")[-1]), text: .value.content.text}]}' \
+      | {rank: (.key + 1), score: .value.score, file: (.value.location.s3Location.uri | split("/")[-1]), text: .value.content.text}
+        + (if .value.linked then {linked: [.value.linked[] | {score, file: (.location.s3Location.uri | split("/")[-1]), text: .content.text}]} else {} end)]}' \
       <<<"$final" >>"$material"
   fi
   [ "$(jq -r '.source' <<<"$q")" = null ] && continue
@@ -132,9 +141,12 @@ jq -c '.[] | select(.source != null or (env.MATERIAL // "") != "")' "$dir/questi
         score: .score,
         head: (.content.text | gsub("[\\n|]"; " ") | .[0:40]),
         # Indices of the gold articles this chunk holds. Article files are named
-        # <document>_第N条.md; compare by the document name.
-        hits: ((.location.s3Location.uri | split("/")[-1] | sub("_第[0-9]+条\\.md$"; ".md")) as $f | .content.text as $t
-          | [$golds | to_entries[] | .value as $g | select($g.file == $f and ($t | contains($g.art + "（"))) | .key]) }
+        # <document>_第N条.md; compare by the document name. Articles attached to this chunk
+        # (LINKS_MERGE) count as held by it.
+        hits: ([., (.linked // [])[]] as $parts
+          | [$golds | to_entries[] | .value as $g
+             | select(any($parts[]; (.location.s3Location.uri | split("/")[-1] | sub("_第[0-9]+条\\.md$"; ".md")) == $g.file
+                                    and (.content.text | contains($g.art + "（")))) | .key]) }
       | .gold = (.hits | length > 0)] as $r
     # Rank of each gold article (null when it is not in the results).
     | [range($golds | length) as $i | [$r | to_entries[] | select(.value.hits | index($i)) | .key + 1] | first] as $ranks
