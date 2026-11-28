@@ -9,6 +9,12 @@
 #                  (.retrieved[].file) and the question's source and supporting articles, as
 #                  written by split-articles.sh (without anything run.sh added to the chunks).
 #                  About a quarter of the text of "all".
+#   topic          only the articles whose topics (experiments/topics.tsv) match the question's
+#                  topic (questions.json, looked up by id), the articles marked "*" there, and the
+#                  question's source and supporting articles. Does not depend on what was retrieved.
+#
+# JUDGE_DRY=1 prints, for each line, the size of the messages and the articles that would be sent,
+# without asking the judge.
 #
 # JUDGE picks who judges:
 #   bedrock (default)  Converse on Amazon Bedrock, temperature 0
@@ -40,7 +46,13 @@ case "$judge_docs" in
     corpus=
     intro='質問ごとに、その質問に関係する規程の条の原文が渡されます（回答した人に渡した条と、根拠の条）。渡された条にないことは、原文にないことに数えます。'
     ;;
-  *) echo "JUDGE_DOCS must be all or material, not $judge_docs" >&2; exit 1 ;;
+  topic)
+    articles=$(mktemp -d)
+    "$dir/../infra/scripts/split-articles.sh" "$docs" "$articles" 2>/dev/null
+    corpus=
+    intro='質問ごとに、その質問に関係する規程の条の原文が渡されます（質問の話題についての条と、各規則の適用範囲の条と、根拠の条）。渡された条にないことは、原文にないことに数えます。'
+    ;;
+  *) echo "JUDGE_DOCS must be all, material or topic, not $judge_docs" >&2; exit 1 ;;
 esac
 
 rules='あなたは、社内規程についての質問への答えを判定する判定者です。'"$intro"'
@@ -91,11 +103,21 @@ trap 'rm -rf "$seen" "${articles:-}"; [ -z "$work" ] || rmdir "$work"' EXIT
 # Print the articles that matter for one line (JUDGE_DOCS=material): the files given to the answer
 # model, then the source and supporting articles that were not among them.
 # "a.md 第2条 / 第9条 / b.md 第5条" names a_第2条.md a_第9条.md b_第5条.md.
+# JUDGE_DOCS=topic: the articles of the question's topic in topics.tsv instead of the retrieved ones.
 articles_of() {
-  jq -r 'def files: if . == null then [] else split(" / ") | reduce .[] as $p ({file: null, out: []};
+  jq -r --arg mode "$judge_docs" --slurpfile q "$dir/questions.json" --rawfile t "$dir/topics.tsv" '
+    def files: if . == null then [] else split(" / ") | reduce .[] as $p ({file: null, out: []};
         ($p | capture("^(?:(?<f>\\S+)\\.md )?(?<a>第[0-9]+条)$")) as $c
         | ($c.f // .file) as $f | .file = $f | .out += ["\($f)_\($c.a).md"]) | .out end;
-    ([.retrieved[]?.file] + (.source | files) + (.support.source | files)) | unique | .[]' <<<"$1" |
+    .id as $id
+    | (if $mode == "topic" then
+        ($q[0] | map(select(.id == $id)) | if length == 1 then .[0].topic // error("no topic for \($id)")
+          else error("no question \($id)") end) as $want
+        | [$t | split("\n")[1:][] | select(. != "") | split("\t")
+           | select((.[1] | split(",")) as $have | ($have | index("*")) or any($want[]; . as $w | $have | index($w)))
+           | .[0]]
+      else [.retrieved[]?.file] end)
+    + (.source | files) + (.support.source | files) | unique | .[]' <<<"$1" |
     while read -r f; do
       [ -f "$articles/$f" ] || { echo "no article file $f" >&2; exit 1; }
       printf '<条 file="%s">\n%s\n</条>\n\n' "$f" "$(cat "$articles/$f")"
@@ -123,12 +145,19 @@ while read -r line; do
     "質問：\(.question)\n\n" + (if .role then "対象の身分：\(.role)\n\n" else "" end) + "必ず要る要点：\n\(.expected | map("- " + .) | join("\n"))\n\n" +
     "あるとよい要点：\n\((.support.expected // []) | if length == 0 then "（なし）" else map("- " + .) | join("\n") end)\n\n" +
     "根拠の条：\(.source // "（文書にない）")\n\n答え：\n\(.answer)"' <<<"$line")
-  if [ "$judge_docs" = material ]; then
+  if [ "$judge_docs" != all ]; then
     user="規程の原文（この質問に関係する条）：
 
 $(articles_of "$line")
 
 $user"
+  fi
+  if [ -n "${JUDGE_DRY:-}" ]; then
+    # Print what would be sent instead of asking the judge (no cost).
+    jq -nc --argjson l "$line" --arg s "$system_text" --arg u "$user" \
+      '{id: $l.id, run: ($l.run // 1), system_chars: ($s | length), user_chars: ($u | length),
+        files: [$u | scan("<条 file=\"([^\"]+)\">") | .[0]]}'
+    continue
   fi
   key=$seen/$(shasum -a 256 <<<"$user" | cut -d' ' -f1)
   if [ -f "$key" ]; then
