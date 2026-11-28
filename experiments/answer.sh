@@ -5,13 +5,18 @@
 #
 # usage: experiments/answer.sh <material.jsonl> <question id>...
 # PROMPT_FILE picks the prompt (default experiments/prompts/base.txt), MODEL the answer model.
-# ANSWER=claude answers with the local Claude Code (`claude -p`) instead of Bedrock; MODEL is then
-# a Claude Code model name (e.g. claude-haiku-4-5-20251001).
+# The answer comes from the local Claude Code (`claude -p`), so no AWS is called; MODEL is a Claude
+# Code model name (default claude-sonnet-4-6). ANSWER=bedrock answers with Bedrock instead; MODEL
+# is then a Bedrock model id (default Haiku 4.5).
 set -euo pipefail
 
 region=ap-northeast-1
 dir=$(cd "$(dirname "$0")" && pwd)
-model=${MODEL:-jp.anthropic.claude-haiku-4-5-20251001-v1:0}
+if [ "${ANSWER:-claude}" = claude ]; then
+  model=${MODEL:-claude-sonnet-4-6}
+else
+  model=${MODEL:-jp.anthropic.claude-haiku-4-5-20251001-v1:0}
+fi
 prompt_file=${PROMPT_FILE:-$dir/prompts/base.txt}
 material=${1:?usage: answer.sh <material.jsonl> <question id>...}
 shift
@@ -26,7 +31,7 @@ for id in "$@"; do
   system=$(jq -rn --rawfile p "$prompt_file" --arg role "$role" --argjson r "$(jq -c '.retrieved' <<<"$line")" '
     ($r | map("<検索結果 \(.rank)>\n\(.text)\n</検索結果 \(.rank)>") | join("\n\n")) as $s
     | $p | gsub("\\$search_results\\$"; $s) | gsub("\\$role\\$"; $role) | gsub("\\$output_format_instructions\\$"; "")')
-  if [ "${ANSWER:-bedrock}" = claude ]; then
+  if [ "${ANSWER:-claude}" = claude ]; then
     # Claude Code (`claude -p`) from an empty temporary directory, no tools. Temperature cannot be set.
     work=$(mktemp -d)
     answer=$(cd "$work" && claude -p --safe-mode --model "$model" --tools "" --strict-mcp-config \
