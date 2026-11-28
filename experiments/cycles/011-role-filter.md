@@ -89,4 +89,7 @@
 
 ## 結果
 
-（まだ測っていない）
+（まだ測り終えていない）
+
+- 2026-11-28：48 問の答えはそろった（`results/2026-11-28-docs-article-glossary-links-top30-rolefilter-applies-prompt-role/answers.jsonl`）
+- 採点は、利用の上限で 36 問目で止まり、やり直しも途中で止めた。`judged.jsonl` と `report.md` は、そろっていない。答えは作り直さず、採点だけをやり直す（手順は README の「続き（cycle 011）」）

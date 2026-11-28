@@ -1,0 +1,18 @@
+{
+  "date": "2026-11-28",
+  "data_source": "docs-article",
+  "chunking": {
+    "chunkingStrategy": "NONE"
+  },
+  "embedding": "amazon.titan-embed-text-v2:0",
+  "answer_model": "jp.anthropic.claude-haiku-4-5-20251001-v1:0",
+  "results_per_query": 10,
+  "temperature": 0,
+  "runs": 1,
+  "prompt": "prompts/role.txt",
+  "label": "glossary-links-top30-rolefilter-applies",
+  "oracle": false,
+  "material_file": "experiments/results/2026-11-28-docs-article-glossary-links-material30-retrieval-material.jsonl",
+  "applies": true,
+  "role_filter": "10"
+}
