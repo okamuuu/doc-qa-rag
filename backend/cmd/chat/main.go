@@ -1,5 +1,6 @@
 // Command chat is the Lambda behind POST /chat.
-// It asks the Bedrock knowledge base a question and returns the answer with its source files.
+// It retrieves articles from the Bedrock knowledge base, adds the linked articles, and has the
+// answer model answer from them (see pipeline.go).
 package main
 
 import (
@@ -10,6 +11,7 @@ import (
 	"github.com/aws/aws-lambda-go/lambda"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/bedrockagentruntime"
+	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
 )
 
 func main() {
@@ -22,7 +24,8 @@ func main() {
 	}
 
 	h := &handler{
-		client:          bedrockagentruntime.NewFromConfig(cfg),
+		retriever:       bedrockagentruntime.NewFromConfig(cfg),
+		converser:       bedrockruntime.NewFromConfig(cfg),
 		knowledgeBaseID: kbID,
 		modelARN:        modelARN,
 	}

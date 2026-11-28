@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"path"
@@ -13,24 +14,39 @@ import (
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/bedrockagentruntime"
-	"github.com/aws/aws-sdk-go-v2/service/bedrockagentruntime/types"
+	agenttypes "github.com/aws/aws-sdk-go-v2/service/bedrockagentruntime/types"
+	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
+	runtimetypes "github.com/aws/aws-sdk-go-v2/service/bedrockruntime/types"
 )
 
-const maxMessageLength = 1000
+const (
+	maxMessageLength = 1000
+	maxAnswerTokens  = 1024
+)
 
-// retrieveAndGenerator is the part of the Bedrock client the handler uses, so tests can fake it.
-type retrieveAndGenerator interface {
-	RetrieveAndGenerate(ctx context.Context, in *bedrockagentruntime.RetrieveAndGenerateInput, optFns ...func(*bedrockagentruntime.Options)) (*bedrockagentruntime.RetrieveAndGenerateOutput, error)
+// retriever and converser are the parts of the Bedrock clients the handler uses, so tests can
+// fake them.
+type retriever interface {
+	Retrieve(ctx context.Context, in *bedrockagentruntime.RetrieveInput, optFns ...func(*bedrockagentruntime.Options)) (*bedrockagentruntime.RetrieveOutput, error)
+}
+
+type converser interface {
+	Converse(ctx context.Context, in *bedrockruntime.ConverseInput, optFns ...func(*bedrockruntime.Options)) (*bedrockruntime.ConverseOutput, error)
 }
 
 type handler struct {
-	client          retrieveAndGenerator
+	retriever       retriever
+	converser       converser
 	knowledgeBaseID string
 	modelARN        string
 }
 
+// chatRequest is the body of POST /chat. Role is the employee type the answer is for. Without
+// it, the type is read from the words of the message; when none is named there, the response
+// asks for it (needsRole).
 type chatRequest struct {
 	Message string `json:"message"`
+	Role    string `json:"role"`
 }
 
 type citation struct {
@@ -38,9 +54,14 @@ type citation struct {
 	S3URI    string `json:"s3Uri"`
 }
 
+// chatResponse is the answer, or, when NeedsRole is true, a request to send the same message
+// again with "role" set to one of Roles.
 type chatResponse struct {
 	Answer    string     `json:"answer"`
+	Role      string     `json:"role"`
 	Citations []citation `json:"citations"`
+	NeedsRole bool       `json:"needsRole"`
+	Roles     []string   `json:"roles,omitempty"`
 }
 
 type errorResponse struct {
@@ -68,47 +89,90 @@ func (h *handler) handle(ctx context.Context, req events.APIGatewayV2HTTPRequest
 	if utf8.RuneCountInString(message) > maxMessageLength {
 		return jsonResponse(http.StatusBadRequest, errorResponse{Error: "message must be at most 1000 characters"}), nil
 	}
+	if in.Role != "" && !validRole(in.Role) {
+		return jsonResponse(http.StatusBadRequest, errorResponse{Error: "role must be one of 正社員, 契約社員, パートタイマー, 出向者"}), nil
+	}
 
-	out, err := h.client.RetrieveAndGenerate(ctx, &bedrockagentruntime.RetrieveAndGenerateInput{
-		Input: &types.RetrieveAndGenerateInput{Text: aws.String(message)},
-		RetrieveAndGenerateConfiguration: &types.RetrieveAndGenerateConfiguration{
-			Type: types.RetrieveAndGenerateTypeKnowledgeBase,
-			KnowledgeBaseConfiguration: &types.KnowledgeBaseRetrieveAndGenerateConfiguration{
-				KnowledgeBaseId: aws.String(h.knowledgeBaseID),
-				ModelArn:        aws.String(h.modelARN),
+	// The target role is the one in the request, or else the one named in the message. When
+	// neither names one, ask the user to choose instead of answering for an assumed role.
+	role := in.Role
+	if role == "" {
+		role = roleOf(message)
+	}
+	if role == "" {
+		return jsonResponse(http.StatusOK, chatResponse{NeedsRole: true, Roles: roles, Citations: []citation{}}), nil
+	}
+
+	material, err := h.material(ctx, message, role)
+	if err != nil {
+		log.Printf("Retrieve failed: %v", err)
+		return jsonResponse(http.StatusInternalServerError, errorResponse{Error: "failed to generate an answer"}), nil
+	}
+	answer, err := h.answer(ctx, message, buildSystem(material, role))
+	if err != nil {
+		log.Printf("Converse failed: %v", err)
+		return jsonResponse(http.StatusInternalServerError, errorResponse{Error: "failed to generate an answer"}), nil
+	}
+
+	citations := []citation{}
+	for _, c := range citedChunks(material, answer) {
+		citations = append(citations, citation{FileName: c.File, S3URI: c.URI})
+	}
+	return jsonResponse(http.StatusOK, chatResponse{Answer: answer, Role: role, Citations: citations}), nil
+}
+
+// material retrieves with the expanded query and returns the chunks for the answer model.
+func (h *handler) material(ctx context.Context, question, namedRole string) ([]chunk, error) {
+	out, err := h.retriever.Retrieve(ctx, &bedrockagentruntime.RetrieveInput{
+		KnowledgeBaseId: aws.String(h.knowledgeBaseID),
+		RetrievalQuery:  &agenttypes.KnowledgeBaseQuery{Text: aws.String(expandQuery(question))},
+		RetrievalConfiguration: &agenttypes.KnowledgeBaseRetrievalConfiguration{
+			VectorSearchConfiguration: &agenttypes.KnowledgeBaseVectorSearchConfiguration{
+				NumberOfResults: aws.Int32(retrieveDepth),
 			},
 		},
 	})
 	if err != nil {
-		log.Printf("RetrieveAndGenerate failed: %v", err)
-		return jsonResponse(http.StatusInternalServerError, errorResponse{Error: "failed to generate an answer"}), nil
+		return nil, err
 	}
-
-	answer := ""
-	if out.Output != nil {
-		answer = aws.ToString(out.Output.Text)
+	results := make([]chunk, 0, len(out.RetrievalResults))
+	for _, r := range out.RetrievalResults {
+		if r.Content == nil || r.Location == nil || r.Location.S3Location == nil {
+			continue
+		}
+		uri := aws.ToString(r.Location.S3Location.Uri)
+		results = append(results, chunk{File: path.Base(uri), URI: uri, Text: aws.ToString(r.Content.Text), Score: aws.ToFloat64(r.Score)})
 	}
-	return jsonResponse(http.StatusOK, chatResponse{Answer: answer, Citations: extractCitations(out.Citations)}), nil
+	return buildMaterial(results, namedRole), nil
 }
 
-// extractCitations returns each source file once, in the order it first appears.
-func extractCitations(cs []types.Citation) []citation {
-	result := []citation{}
-	seen := map[string]bool{}
-	for _, c := range cs {
-		for _, ref := range c.RetrievedReferences {
-			if ref.Location == nil || ref.Location.S3Location == nil {
-				continue
-			}
-			uri := aws.ToString(ref.Location.S3Location.Uri)
-			if uri == "" || seen[uri] {
-				continue
-			}
-			seen[uri] = true
-			result = append(result, citation{FileName: path.Base(uri), S3URI: uri})
+// answer asks the answer model, at temperature 0, with the material in the system prompt.
+func (h *handler) answer(ctx context.Context, question, system string) (string, error) {
+	out, err := h.converser.Converse(ctx, &bedrockruntime.ConverseInput{
+		ModelId: aws.String(h.modelARN),
+		System:  []runtimetypes.SystemContentBlock{&runtimetypes.SystemContentBlockMemberText{Value: system}},
+		Messages: []runtimetypes.Message{{
+			Role:    runtimetypes.ConversationRoleUser,
+			Content: []runtimetypes.ContentBlock{&runtimetypes.ContentBlockMemberText{Value: question}},
+		}},
+		InferenceConfig: &runtimetypes.InferenceConfiguration{
+			Temperature: aws.Float32(0),
+			MaxTokens:   aws.Int32(maxAnswerTokens),
+		},
+	})
+	if err != nil {
+		return "", err
+	}
+	msg, ok := out.Output.(*runtimetypes.ConverseOutputMemberMessage)
+	if !ok {
+		return "", errors.New("converse output has no message")
+	}
+	for _, block := range msg.Value.Content {
+		if text, ok := block.(*runtimetypes.ContentBlockMemberText); ok {
+			return text.Value, nil
 		}
 	}
-	return result
+	return "", errors.New("converse output has no text")
 }
 
 func jsonResponse(status int, v any) events.APIGatewayV2HTTPResponse {
