@@ -200,6 +200,12 @@ export class DocQaRagStack extends Stack {
 
     const api = new apigwv2.HttpApi(this, "ChatApi", {
       createDefaultStage: true,
+      // The frontend on the Vite dev server (frontend/, `npm run dev`) calls the API from the browser.
+      corsPreflight: {
+        allowOrigins: ["http://localhost:5173"],
+        allowMethods: [apigwv2.CorsHttpMethod.POST],
+        allowHeaders: ["content-type"],
+      },
     });
     api.addRoutes({
       path: "/chat",

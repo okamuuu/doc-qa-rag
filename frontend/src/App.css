@@ -1,0 +1,332 @@
+/* Look: a rule book on a desk. Warm paper, ink-blue text, one vermilion accent (the seal). */
+:root {
+  --paper: #f6f3ec;
+  --sheet: #fffdf8;
+  --ink: #1d2a3a;
+  --ink-soft: #5b6777;
+  --line: #ddd6c6;
+  --seal: #c8452f;
+  --seal-soft: #f7e4df;
+  --serif: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+  --sans: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", system-ui, sans-serif;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #14181e;
+    --sheet: #1c222b;
+    --ink: #e8e4da;
+    --ink-soft: #9aa5b3;
+    --line: #313a47;
+    --seal: #e8705a;
+    --seal-soft: #3a2420;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  line-height: 1.8;
+  -webkit-font-smoothing: antialiased;
+}
+
+.page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 56px 20px 96px;
+}
+
+/* Header: title with a seal mark */
+.masthead {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 20px;
+  border-bottom: 2px solid var(--ink);
+}
+
+.seal {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 2px solid var(--seal);
+  border-radius: 50%;
+  color: var(--seal);
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 20px;
+  transform: rotate(-8deg);
+}
+
+.masthead h1 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+}
+
+.masthead p {
+  margin: 2px 0 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+/* Question form */
+.ask {
+  margin-top: 32px;
+}
+
+.ask-box {
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 1px 0 var(--line), 0 12px 32px -20px rgb(29 42 58 / 0.35);
+  transition: border-color 0.15s;
+}
+
+.ask-box:focus-within {
+  border-color: var(--ink);
+}
+
+.ask-box textarea {
+  flex: 1;
+  min-height: 52px;
+  padding: 10px 12px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+
+.ask-box textarea::placeholder {
+  color: var(--ink-soft);
+  opacity: 0.7;
+}
+
+.send {
+  align-self: flex-end;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--paper);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s, transform 0.05s;
+}
+
+.send:active {
+  transform: translateY(1px);
+}
+
+.send:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Sample questions */
+.samples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.chip {
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.chip:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: var(--sheet);
+}
+
+.chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Result */
+.result {
+  margin-top: 36px;
+  animation: rise 0.25s ease-out;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .result {
+    animation: none;
+  }
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+}
+
+.label::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.sheet {
+  padding: 24px 28px;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--ink);
+  border-radius: 4px 14px 14px 4px;
+}
+
+.question {
+  margin: 0 0 16px;
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.role {
+  display: inline-block;
+  margin-bottom: 14px;
+  padding: 2px 10px;
+  border-radius: 4px;
+  background: var(--seal-soft);
+  color: var(--seal);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.answer {
+  margin: 0;
+  white-space: pre-wrap;
+  font-size: 15.5px;
+}
+
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0 0;
+  padding: 16px 0 0;
+  border-top: 1px dashed var(--line);
+  list-style: none;
+}
+
+.sources li {
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--ink-soft);
+  font-family: var(--serif);
+  font-size: 13px;
+}
+
+/* Role picker */
+.roles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.role-button {
+  padding: 14px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--sheet);
+  color: var(--ink);
+  font: inherit;
+  font-family: var(--serif);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.role-button:hover:not(:disabled) {
+  border-color: var(--seal);
+  color: var(--seal);
+}
+
+.hint {
+  margin: 0 0 14px;
+}
+
+/* Loading and error */
+.loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 36px;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.loading::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--line);
+  border-top-color: var(--seal);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.error {
+  margin-top: 28px;
+  padding: 12px 16px;
+  border: 1px solid var(--seal);
+  border-radius: 10px;
+  background: var(--seal-soft);
+  color: var(--seal);
+  font-size: 14px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--seal);
+  outline-offset: 2px;
+}

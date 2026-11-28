@@ -1,4 +1,4 @@
-.PHONY: help fmt fmt-check vet test check upload sync experiment retrieval destroy
+.PHONY: help fmt fmt-check vet test check deploy web upload sync experiment retrieval destroy
 
 # go vet and go test fail when backend/ has no packages yet, so skip them until it does
 HAS_GO_PACKAGES := $(shell go -C backend list ./... 2>/dev/null)
@@ -27,6 +27,13 @@ else
 endif
 
 check: fmt-check vet test ## CI と同じチェックをまとめて行う
+
+deploy: ## スタックをデプロイし、エンドポイントの URL を frontend/.env.local に書く
+	npm --prefix infra run cdk -- deploy --require-approval never --outputs-file cdk-outputs.json
+	infra/scripts/write-frontend-env.sh infra/cdk-outputs.json
+
+web: ## 手元で画面を立ち上げる（http://localhost:5173）。先に make deploy で URL を書いておく
+	npm --prefix frontend run dev
 
 upload: ## チャンク作り：infra/sample-docs を条ごとのチャンクに分け、文書のバケットにそろえる（消したファイルはバケットからも消す）
 	npm --prefix infra run upload

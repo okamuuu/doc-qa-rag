@@ -124,8 +124,8 @@ AWS で動いているところを録画して見せる。React（Vite）の画�
 
 - Sonnet の回答と形式チェックを入れた形で、48 問を測ること。正しい回答に形式チェックが誤った指摘をする数と、それで回答の見送りになる数は、分かっていない
 - Lambda に、Sonnet の回答と、形式チェック、再回答、回答の見送りを入れること。Lambda は今、Haiku が答え、形式チェックはない
-- React の画面。`frontend/` はまだない
-- Lambda のデプロイ（`npm --prefix infra run cdk -- deploy`）と、エンドポイントでの 48 問の確かめ（`experiments/endpoint.sh`）。済むまで、「AWS 上で動作する」とは言えない
+- React の画面（`frontend/`）から、デプロイした Lambda に届くことの確かめ。画面と、`http://localhost:5173` からの呼び出しを許す設定（CORS）と、`make deploy`（デプロイして、エンドポイントの URL を `frontend/.env.local` に書く）、`make web`（画面を立ち上げる）は書いた。ビルドとインフラのテストは通ったが、デプロイしていないので、ブラウザーでは回答を出せていない
+- Lambda のデプロイ（`make deploy`）と、エンドポイントでの 48 問の確かめ（`experiments/endpoint.sh`）。済むまで、「AWS 上で動作する」とは言えない
 - `infra/scripts/applicability.tsv` の `target` と `basis` の列で、旅費規程と就業規則 第3条に、出向者と契約社員が抜けている。直すと検索の結果と回答に使うチャンクが変わるので、測り直しが要る
 - 採点のモデルには、回答に使うチャンクの条と根拠の条だけを渡している。チャンクに足した 1 行が別の条を指しているとき、その条は渡らない。そのため、正しい答えを Sonnet と Opus が fail にすることがある（出産の質問）
 - `verify.sh`、`cycle-014.sh`、`prompts/verify.txt`、`prompts/verify-form.txt`、`prompts/revise.txt` は cycle 014 のために作ったもので、上の設定では使っていない。形式チェックは `format-check.sh` が行う
