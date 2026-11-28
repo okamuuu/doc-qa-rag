@@ -133,7 +133,17 @@ PROMPT_FILE=experiments/results/2026-11-28-prompt-tries/prompt-f.txt experiments
 **このあと、同じ会話で cycle 013 を回した**（[cycles/013-quote-first.md](cycles/013-quote-first.md)）。上の f の形を `prompts/quote-first.txt` にして、48 問で測った。
 
 - 残っている ×：グリーン車（部長以上の場合を落とした。009 では ○）、出産（確認用。「人事部に書面で」）
-- 決まっていないこと：必須の要点が引用の中だけにある答え（宿泊費の「実費」、パートの経費精算の「経費精算システムで」）を ○ と数えるか。採点のモデルは、この 2 問で結果が分かれた。採点の指示には、引用をどう扱うかを書いていない
+- 013 の「人手で確かめた値」は、Claude Code（Fable）が答えと原文を読んで決めた値で、ユーザーが確かめたものではない。fail の 6 問と pass の 13 問を読んだ。残りの pass 29 問は、採点のモデル（Sonnet）の pass のまま
+- ユーザーが決めたこと（2026-11-28）：採点は Fable の判定でよい。これで、必須の要点が引用の中だけにある答え（宿泊費の「実費」、パートの経費精算の「経費精算システムで」）は ○ と数え、013 は合格（調整用 36/37、確認用 10/11）
+- **次の会話でやること：013 の答え 48 問を、Fable を採点のモデルにして採点する**（ユーザーの指示）。この会話では 4 問目で失敗して止まった（exit 1。エラーの文は出力になく、原因は調べていない）。3 問分だけの途中の結果が `results/2026-11-28-docs-article-glossary-links-top10-applies-prompt-quote-first/judged-fable.jsonl` にある（やり直すと上書きされる）。Sonnet の結果は同じフォルダの `judged.jsonl`。使ったコマンド：
+
+  ```
+  JUDGE=claude JUDGE_MODEL=claude-fable-5-2 JUDGE_DOCS=material experiments/judge.sh experiments/results/2026-11-28-docs-article-glossary-links-top10-applies-prompt-quote-first/answers.jsonl > experiments/results/2026-11-28-docs-article-glossary-links-top10-applies-prompt-quote-first/judged-fable.jsonl
+  ```
+
+  終わったら、Sonnet の採点、この会話での Claude Code の判定（[cycles/013-quote-first.md](cycles/013-quote-first.md)）と比べる
+- トークンの消費は、採点よりも会話の長さが大きかった。この会話は 166k トークンになり、道具を 1 回使うたびに全体を読み直して、合計で約 570 万トークンを読んだ（hook の数字）
+- `judge.sh` の採点の指示には、引用をどう扱うかを書いていない。採点のモデルは、上の 2 問で結果が分かれた（まだ直していない）
 - cycle 012（形 d と、回答の評価）は、2 つ目の会話の引き継ぎのまま、途中
 
 ### 引き継ぎ（2026-11-28 の 3 つ目の会話の終わり）
