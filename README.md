@@ -59,9 +59,25 @@
 | プロンプト | 指定なし（Bedrock の既定） |
 | 出典 | 答えのもとになったチャンクの S3 の URI から、ファイル名を重複なしで返す |
 
-## 開発
+## セットアップ
 
-必要なもの: Go 1.26 以上
+必要なもの: Go 1.26 以上、Node.js、jq、AWS CLI（東京リージョン `ap-northeast-1` にデプロイできる認証情報）
+
+```sh
+npm --prefix infra install      # CDK
+npm --prefix frontend install   # 画面
+make deploy                     # 1. スタックをデプロイし、エンドポイントの URL を frontend/.env.local に書く
+make upload                     # 2. チャンク作り：規程を条ごとに分けて、文書のバケットに置く
+make sync                       # 3. ベクトル化：Knowledge Base にチャンクを保存させる
+make web                        # 4. 画面を立ち上げる（http://localhost:5173）
+```
+
+- デプロイは `make deploy` で行う。`cdk deploy` を直接動かすと `frontend/.env.local` が書かれず、画面から質問を送れない（`VITE_CHAT_URL is not set` と出る）
+- スタックを新しく作ったときは、Knowledge Base が空になっている。2 と 3（索引の作り直し）を終えるまで、どの質問にも「規程には記載がありません」と返る
+- `infra/sample-docs/` の規程を変えたときも、2 と 3 を行う。画面の規程の一覧と本文は、同じファイルをビルドのときに取り込むので、画面を立ち上げ直すと変わる
+- 片付けるときは `make destroy`
+
+## 開発
 
 ```sh
 make check   # 整形、go vet、テスト（CI と同じ）
