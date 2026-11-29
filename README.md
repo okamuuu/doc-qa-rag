@@ -172,3 +172,18 @@ make help    # コマンドの一覧
 採点のモデルには pass か fail かを決めさせず、必須の要点のそれぞれが答えに入っているかと、規程の原文と食い違うことの一覧だけを書かせる。pass か fail かはスクリプトが決める。モデルに決めさせると、理由と結果が食い違い、同じ答えでも採点が割れたためである。
 
 低モデルでの採点は正解と思われる回答を不正解にする傾向があったので、その場合は高位モデルへとエスカレーションさせるようにした（Sonnet、Opus、Fable の順）。
+
+### 使用するモデル
+
+| 場面 | モデル | 動く場所 |
+|---|---|---|
+| ベクトル化（チャンクと質問） | Titan Text Embeddings V2（512 次元） | AWS（Knowledge Base） |
+| 回答：画面から問い合わせる Lambda | Claude Haiku 4.5 | AWS（Bedrock） |
+| 回答：48 問とも ○ になった測定 | Claude Haiku 4.5（温度 0） | AWS（Bedrock） |
+| 回答：手元のスクリプト（`experiments/answer.sh` の既定） | Claude Sonnet 4.6 | 手元の Claude Code |
+| 形式チェック：手元のスクリプト（`experiments/format-check.sh`） | Claude Haiku 4.5 | 手元の Claude Code |
+| 再回答：手元のスクリプト | Claude Sonnet 4.6 | 手元の Claude Code |
+| 採点（`experiments/judge.sh`） | Sonnet、だめなら Opus、それもだめなら Fable 5.2 | 手元の Claude Code |
+
+- 形式チェックは、回答の形（先に条の文を引用しているか、結論に理由が付いているか）を見る。不備があれば 1 回だけ再回答させる
+- Sonnet の回答と形式チェックは、手元で 3 問を動かしただけで、48 問では測っていない。Lambda にも入っていない
