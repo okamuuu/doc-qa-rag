@@ -46,12 +46,23 @@ const (
 	defaultRole  = "正社員"
 )
 
-// chunk is one retrieved article: a file named <document>_第N条.md and its text.
+// chunk は、検索で返ってきたチャンク 1 つ。規程の条 1 つにあたる。
+//
+// S3 のバケットにあるのは、規程の全文（就業規則.md）ではなく、条ごとに分けたファイル：
+//
+//	就業規則_第1条.md
+//	就業規則_第2条.md
+//	…
+//	旅費規程_第12条.md
+//
+// 分けるのはチャンク作り（make upload。中で infra/scripts/split-articles.sh を使う）で、
+// 名前は「<規程の名前>_第N条.md」。1 ファイルが 1 チャンクになる。分けた後のファイルは、
+// 手元の infra/build/articles で見られる。
 type chunk struct {
-	File  string
-	URI   string
-	Text  string
-	Score float64
+	File  string  // バケットのファイル名。例：就業規則_第1条.md（規程のファイル 就業規則.md ではない）
+	URI   string  // バケットの中の場所。例：s3://<バケット>/就業規則_第1条.md
+	Text  string  // チャンクの文。前置きと、条の文
+	Score float64 // 似ている度合い
 }
 
 type glossaryEntry struct {
@@ -67,7 +78,14 @@ var (
 	// targets: "<document>_<article>" -> who the article applies to, and why.
 	targets = parseTargets(applicabilityTSV)
 
-	refPattern      = regexp.MustCompile(`(パートタイマー就業規則|契約社員就業規則|育児・介護休業規程|情報セキュリティ規程|慶弔見舞金規程|出向者取扱規程|在宅勤務規程|就業規則|賃金規程|旅費規程) (第[0-9]+条)`)
+	// refPattern は、条の文の中の、ほかの条を名前で指している書き方（参照）に当たる正規表現。
+	// 形は「<規程の名前> 第N条」で、間に空白が 1 つ要る。
+	// 例：「…就業規則 第3条と同じとする。」→ m[1]="就業規則"、m[2]="第3条"
+	// addLinks が、当たった条のチャンクを、指した条のすぐ後ろに割り込ませるのに使う。
+	// 規程の名前は、長いものを先に並べる（「契約社員就業規則」を「就業規則」より先に試すため）。
+	refPattern = regexp.MustCompile(`(パートタイマー就業規則|契約社員就業規則|育児・介護休業規程|情報セキュリティ規程|慶弔見舞金規程|出向者取扱規程|在宅勤務規程|就業規則|賃金規程|旅費規程) (第[0-9]+条)`)
+	// fileNamePattern は、チャンクのファイル名を、規程の名前と条に分ける正規表現。
+	// 例："就業規則_第5条.md" → m[1]="就業規則"、m[2]="第5条"
 	fileNamePattern = regexp.MustCompile(`^(.+)_(第[0-9]+条)\.md$`)
 )
 
@@ -156,15 +174,26 @@ func expandQuery(question string) string {
 // 何位にあっても割り込ませる。つながっている条は 2 種類：条の文が名前で指している条と、
 // 質問に対象の身分があるときの、その条がその身分に当てはまる根拠の条。
 func addLinks(results []chunk, role string) []chunk {
+	// byFile は、ファイル名からチャンクを引く表。つながっている条のファイル名から、
+	// そのチャンクを取り出すのに使う。
 	byFile := map[string]chunk{}
 	for _, c := range results {
 		byFile[c.File] = c
 	}
 	n := min(linksTop, len(results))
+
+	// seen は、out に入ることがもう決まった条。同じ条を out に 2 回入れないために使う。
+	// はじめは上位 n 件（必ず out に入る）で、条を割り込ませるたびに、その条を足していく。
+	// 防ぐのは 2 つの場合：
+	//   - 指された条が上位 n 件の中にある（割り込ませなくても、元の順位で out に入る）
+	//   - 指された条を、もっと上の条の後ろにもう割り込ませてある
 	seen := map[string]bool{}
 	for _, c := range results[:n] {
 		seen[c.File] = true
 	}
+
+	// added は、割り込ませた条だけ（seen から上位 n 件を除いたもの）。割り込ませた条は
+	// n 件目より下の元の順位にも残っているので、最後のループで、そこから抜くのに使う。
 	added := map[string]bool{}
 	var out []chunk
 	for _, c := range results[:n] {
