@@ -14,15 +14,24 @@ type Reply = {
   roles?: string[];
 };
 
-// Questions offered as buttons, taken from experiments/questions.json. The first three name no
-// role (the Lambda asks for it), the next two name one, and the last has no answer in the rules.
-const samples = [
-  "出張の宿泊費はいくらまで？",
-  "入社して2年半だと、有給は何日？",
-  "ChatGPTに仕事の資料を貼り付けてもいい？",
-  "契約社員は在宅勤務できる？",
-  "パートが残業したら時給は上がる？",
-  "退職金はいくらもらえる？",
+// Questions offered as buttons, taken from experiments/questions.json, in two groups: those the
+// rules answer, and those they do not (the right answer is "規程には記載がありません").
+// In the first group, the first three name no role (the Lambda asks for it), the next two name one.
+const sampleGroups = [
+  {
+    label: "規程にある質問",
+    samples: [
+      "出張の宿泊費はいくらまで？",
+      "入社して2年半だと、有給は何日？",
+      "ChatGPTに仕事の資料を貼り付けてもいい？",
+      "契約社員は在宅勤務できる？",
+      "パートが残業したら時給は上がる？",
+    ],
+  },
+  {
+    label: "規程にない質問",
+    samples: ["退職金はいくらもらえる？", "副業してもいい？"],
+  },
 ];
 
 // "就業規則_第8条.md" -> { doc: "就業規則", article: "第8条" }
@@ -123,13 +132,18 @@ export function Chat({ onOpen }: Props) {
             質問する
           </button>
         </div>
-        <div className="samples">
-          {samples.map((s) => (
-            <button className="chip" key={s} type="button" onClick={() => pick(s)} disabled={loading}>
-              {s}
-            </button>
-          ))}
-        </div>
+        {sampleGroups.map((g) => (
+          <div className="sample-group" key={g.label}>
+            <p className="sample-label">{g.label}</p>
+            <div className="samples">
+              {g.samples.map((s) => (
+                <button className="chip" key={s} type="button" onClick={() => pick(s)} disabled={loading}>
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
       </form>
 
       {loading && (

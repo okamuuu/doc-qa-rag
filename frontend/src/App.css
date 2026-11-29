@@ -348,11 +348,21 @@ body {
 }
 
 /* Sample questions */
+.sample-group {
+  margin-top: 14px;
+}
+
+.sample-label {
+  margin: 0 0 6px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
 .samples {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 14px;
 }
 
 .chip {
