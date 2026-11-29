@@ -28,8 +28,16 @@ var applicabilityTSV string
 var promptTemplate string
 
 const (
-	// retrieveDepth is how many chunks Retrieve returns (its maximum). There are fewer than 100
-	// chunks, so a linked article is always among them, wherever it ranks.
+	// retrieveDepth は、Retrieve が返すチャンクの数（Retrieve の上限）。チャンクは 100 件より
+	// 少ない（91 件）ので、つながっている条は、何位にあっても必ずこの中にある。
+	//
+	// 限界：この形が成り立つのは、全部のチャンクが 1 回の Retrieve に収まる間だけ。チャンクが
+	// 100 件を超えると、101 位より下にある、つながっている条は結果に入らない。addLinks は
+	// それをエラーにせず飛ばすので、その条は、気づかないうちに回答に使うチャンクから抜ける。
+	// チャンクが増えたら、検索は順位を決めるための上位の数十件だけにして、つながっている条は
+	// 検索の結果から探さず、ファイル名で文書のバケットから直接読む（1 つの条が 1 ファイルで、
+	// addLinks はもうファイル名を組み立てている）。直接読んだ条には似ている度合いが付かないが、
+	// addLinks は、足す条の似ている度合いを使っていない。
 	retrieveDepth = 100
 	// linksTop is how many of the top results get their linked articles added.
 	linksTop = 5
@@ -144,9 +152,9 @@ func expandQuery(question string) string {
 	return query
 }
 
-// addLinks inserts, right after each of the top linksTop results, the articles linked to it,
-// wherever they rank: the articles its text refers to by name, and, for a question naming an
-// employee type, the article that makes it apply to that type.
+// addLinks は、検索の結果の上位 linksTop 件それぞれのすぐ後ろに、その条とつながっている条を、
+// 何位にあっても割り込ませる。つながっている条は 2 種類：条の文が名前で指している条と、
+// 質問に対象の身分があるときの、その条がその身分に当てはまる根拠の条。
 func addLinks(results []chunk, role string) []chunk {
 	byFile := map[string]chunk{}
 	for _, c := range results {
@@ -161,22 +169,45 @@ func addLinks(results []chunk, role string) []chunk {
 	var out []chunk
 	for _, c := range results[:n] {
 		out = append(out, c)
+
+		// linked は、この条（c）とつながっている条のファイル名。下の 2 つで集める。
 		var linked []string
+
+		// 1. 条の文が名前で指している条。
+		// FindAllStringSubmatch は、文の中で正規表現に当たったところを全部返す（-1 は「何件でも」）。
+		// 1 件は文字列のスライスで、m[0] が当たった全体、m[1] と m[2] が正規表現の ( ) の中身。
+		// 例：「…情報セキュリティ規程 第3条による。」
+		//   → m[0]="情報セキュリティ規程 第3条"、m[1]="情報セキュリティ規程"、m[2]="第3条"
+		//   → "情報セキュリティ規程_第3条.md"
+		// 当たらなければ空のスライスが返り、ループは 1 回も回らない。
 		for _, m := range refPattern.FindAllStringSubmatch(c.Text, -1) {
 			linked = append(linked, m[1]+"_"+m[2]+".md")
 		}
+
+		// 2. 対象の身分があるときの、この条がその身分に当てはまる根拠の条。
 		if role != "" {
+			// ファイル名を、規程の名前（m[1]）と条（m[2]）に分ける。
+			// 例："就業規則_第5条.md" → m[1]="就業規則"、m[2]="第5条"。当たらなければ nil。
 			if m := fileNamePattern.FindStringSubmatch(c.File); m != nil {
+				// 表（basis）を「規程の名前、タブ、条」で引く。その条の行がなければ、
+				// その規程のすべての条を表す「*」の行を使う。
 				byRole, ok := basis[m[1]+"\t"+m[2]]
 				if !ok {
 					byRole = basis[m[1]+"\t*"]
 				}
+				// byRole は「身分 → 根拠の条のファイル名」。その身分の行き先があれば足す。
+				// 例：就業規則 第5条、契約社員 → "契約社員就業規則_第7条.md"
+				// 「*」の行もないとき byRole は nil だが、nil の map から引いてもエラーにならず、
+				// ok が false になるだけ。
 				if f, ok := byRole[role]; ok {
 					linked = append(linked, f)
 				}
 			}
 		}
+
+		// 集めたファイル名のチャンクを、この条のすぐ後ろに入れる。
 		for _, f := range linked {
+			// つながっている条が検索の結果にないときは、飛ばす（retrieveDepth のコメントを参照）。
 			l, ok := byFile[f]
 			if !ok || seen[f] {
 				continue
