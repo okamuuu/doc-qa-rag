@@ -173,85 +173,119 @@ func expandQuery(question string) string {
 // addLinks は、検索の結果の上位 linksTop 件それぞれのすぐ後ろに、その条とつながっている条を、
 // 何位にあっても割り込ませる。つながっている条は 2 種類：条の文が名前で指している条と、
 // 質問に対象の身分があるときの、その条がその身分に当てはまる根拠の条。
+//
+// 困りごと：上位のチャンクが「就業規則 第3条と同じとする」としか書いていないと、答えのある
+// 第3条が下の順位にあって、回答に使う materialSize 件に入らないことがある。
+//
+// 入れるものと返すもの：検索の結果（似ている度合いの順）を受け取り、同じチャンクを、順番だけ
+// 入れ替えて返す。チャンクは増えも減りもしない。
+//
+//	入れる：A（C を指す）、B、C
+//	返す　：A、C、B
+//
+// 手順：
+//  1. 上位 linksTop 件を、上から 1 つずつ、返す並びに入れる
+//  2. 入れるたびに、そのチャンクとつながっている条を調べ、検索の結果の中にあれば、すぐ後ろに入れる。
+//     ただし、返す並びに入ることがもう決まっているチャンクは、入れない（2 回入るのを防ぐ）
+//  3. 残りのチャンクを、元の順位のまま後ろに入れる。2 で先に入れたものは飛ばす
 func addLinks(results []chunk, role string) []chunk {
-	// byFile は、ファイル名からチャンクを引く表。つながっている条のファイル名から、
+	// chunkByFile は、ファイル名からチャンクを引く表。つながっている条のファイル名から、
 	// そのチャンクを取り出すのに使う。
-	byFile := map[string]chunk{}
+	chunkByFile := map[string]chunk{}
 	for _, c := range results {
-		byFile[c.File] = c
+		chunkByFile[c.File] = c
 	}
-	n := min(linksTop, len(results))
 
-	// seen は、out に入ることがもう決まった条。同じ条を out に 2 回入れないために使う。
-	// はじめは上位 n 件（必ず out に入る）で、条を割り込ませるたびに、その条を足していく。
+	// 検索の結果を 2 つに分ける。topChunks は上位 linksTop 件（つながっている条を調べる側）、
+	// lowerChunks はそれより下（調べない側）。
+	topCount := min(linksTop, len(results))
+	topChunks := results[:topCount]
+	lowerChunks := results[topCount:]
+
+	// placed は、reordered に入ることがもう決まったチャンクのファイル名。同じチャンクを
+	// reordered に 2 回入れないために使う。はじめは topChunks（必ず reordered に入る）で、
+	// チャンクを割り込ませるたびに、そのチャンクを足していく。
 	// 防ぐのは 2 つの場合：
-	//   - 指された条が上位 n 件の中にある（割り込ませなくても、元の順位で out に入る）
-	//   - 指された条を、もっと上の条の後ろにもう割り込ませてある
-	seen := map[string]bool{}
-	for _, c := range results[:n] {
-		seen[c.File] = true
+	//   - 指された条が topChunks の中にある（割り込ませなくても、元の順位で reordered に入る）
+	//   - 指された条を、もっと上のチャンクの後ろにもう割り込ませてある
+	// 同じ条が 2 回以上指されるのは、次の 2 つのとき：
+	//   - 文の中の参照が重なる。例：契約社員就業規則 第5条と出向者取扱規程 第2条は、どちらも
+	//     就業規則 第3条を指す。2 つが同じ質問で topChunks に並んだときだけ起きる
+	//   - 対象の身分による参照が重なる（こちらが主）。表（applicability.tsv）の「*」の行は、
+	//     その規程のすべての条が同じ条を指す。例：契約社員のとき、旅費規程のどの条も
+	//     旅費規程 第2条を指すので、出張の質問で topChunks に旅費規程の条が並ぶと、その数だけ指される
+	// placed がないと、同じチャンクが reordered に何回も入り、回答に使う materialSize 件の枠をつぶす。
+	placed := map[string]bool{}
+	for _, c := range topChunks {
+		placed[c.File] = true
 	}
 
-	// added は、割り込ませた条だけ（seen から上位 n 件を除いたもの）。割り込ませた条は
-	// n 件目より下の元の順位にも残っているので、最後のループで、そこから抜くのに使う。
-	added := map[string]bool{}
-	var out []chunk
-	for _, c := range results[:n] {
-		out = append(out, c)
+	// inserted は、割り込ませたチャンクのファイル名だけ（placed から topChunks を除いたもの）。
+	// 割り込ませたチャンクは lowerChunks の元の順位にも残っているので、最後のループで、
+	// そこから抜くのに使う。
+	inserted := map[string]bool{}
 
-		// linked は、この条（c）とつながっている条のファイル名。下の 2 つで集める。
-		var linked []string
+	// reordered は、返す並び。topChunks の各チャンク、そのすぐ後ろにつながっている条のチャンク、
+	// 最後に lowerChunks の残り、の順に入れていく。
+	var reordered []chunk
+	// current は、今 Text を調べているチャンク。
+	for _, current := range topChunks {
+		reordered = append(reordered, current)
+
+		// refFiles は、current とつながっている条のチャンクのファイル名。下の 2 つで集める。
+		var refFiles []string
 
 		// 1. 条の文が名前で指している条。
 		// FindAllStringSubmatch は、文の中で正規表現に当たったところを全部返す（-1 は「何件でも」）。
-		// 1 件は文字列のスライスで、m[0] が当たった全体、m[1] と m[2] が正規表現の ( ) の中身。
+		// 1 件は文字列のスライスで、match[0] が当たった全体、match[1] と match[2] が正規表現の ( ) の中身。
 		// 例：「…情報セキュリティ規程 第3条による。」
-		//   → m[0]="情報セキュリティ規程 第3条"、m[1]="情報セキュリティ規程"、m[2]="第3条"
+		//   → match[0]="情報セキュリティ規程 第3条"、match[1]="情報セキュリティ規程"、match[2]="第3条"
 		//   → "情報セキュリティ規程_第3条.md"
 		// 当たらなければ空のスライスが返り、ループは 1 回も回らない。
-		for _, m := range refPattern.FindAllStringSubmatch(c.Text, -1) {
-			linked = append(linked, m[1]+"_"+m[2]+".md")
+		for _, match := range refPattern.FindAllStringSubmatch(current.Text, -1) {
+			refFiles = append(refFiles, match[1]+"_"+match[2]+".md")
 		}
 
 		// 2. 対象の身分があるときの、この条がその身分に当てはまる根拠の条。
 		if role != "" {
-			// ファイル名を、規程の名前（m[1]）と条（m[2]）に分ける。
-			// 例："就業規則_第5条.md" → m[1]="就業規則"、m[2]="第5条"。当たらなければ nil。
-			if m := fileNamePattern.FindStringSubmatch(c.File); m != nil {
+			// ファイル名を、規程の名前（match[1]）と条（match[2]）に分ける。
+			// 例："就業規則_第5条.md" → match[1]="就業規則"、match[2]="第5条"。当たらなければ nil。
+			if match := fileNamePattern.FindStringSubmatch(current.File); match != nil {
 				// 表（basis）を「規程の名前、タブ、条」で引く。その条の行がなければ、
 				// その規程のすべての条を表す「*」の行を使う。
-				byRole, ok := basis[m[1]+"\t"+m[2]]
+				byRole, ok := basis[match[1]+"\t"+match[2]]
 				if !ok {
-					byRole = basis[m[1]+"\t*"]
+					byRole = basis[match[1]+"\t*"]
 				}
 				// byRole は「身分 → 根拠の条のファイル名」。その身分の行き先があれば足す。
 				// 例：就業規則 第5条、契約社員 → "契約社員就業規則_第7条.md"
 				// 「*」の行もないとき byRole は nil だが、nil の map から引いてもエラーにならず、
 				// ok が false になるだけ。
-				if f, ok := byRole[role]; ok {
-					linked = append(linked, f)
+				if refFile, ok := byRole[role]; ok {
+					refFiles = append(refFiles, refFile)
 				}
 			}
 		}
 
-		// 集めたファイル名のチャンクを、この条のすぐ後ろに入れる。
-		for _, f := range linked {
+		// 集めたファイル名のチャンク（refChunk）を、current のすぐ後ろに入れる。
+		for _, refFile := range refFiles {
 			// つながっている条が検索の結果にないときは、飛ばす（retrieveDepth のコメントを参照）。
-			l, ok := byFile[f]
-			if !ok || seen[f] {
+			refChunk, found := chunkByFile[refFile]
+			if !found || placed[refFile] {
 				continue
 			}
-			out = append(out, l)
-			seen[f] = true
-			added[f] = true
+			reordered = append(reordered, refChunk)
+			placed[refFile] = true
+			inserted[refFile] = true
 		}
 	}
-	for _, c := range results[n:] {
-		if !added[c.File] {
-			out = append(out, c)
+	// lowerChunks のうち、もう割り込ませたもの以外を、元の順位のまま足す。
+	for _, lower := range lowerChunks {
+		if !inserted[lower.File] {
+			reordered = append(reordered, lower)
 		}
 	}
-	return out
+	return reordered
 }
 
 // addApplies adds to the chunk, just above its article heading, one line saying which employee
