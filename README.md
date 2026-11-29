@@ -2,6 +2,8 @@
 
 社内文書（就業規則など）に質問すると、文書の内容にもとづいて出典つきで答えるチャットアプリです。Amazon Bedrock Knowledge Bases を使った RAG の構成を、実際に動くもので経験するための練習用のプロジェクトです。
 
+![画面の操作：評価の質問を選ぶと、回答と根拠の条が出て、規程の本文がその条へ移動する](frontend/demo.gif)
+
 - 構成: React（`frontend/`）、Go の Lambda（`backend/`）、AWS CDK（`infra/`）。検索と回答生成は Bedrock Knowledge Bases、ベクトルストアは S3 Vectors
 
 ## RAG の設定

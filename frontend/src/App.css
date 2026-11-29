@@ -387,6 +387,77 @@ body {
   cursor: default;
 }
 
+/* All questions of the evaluation: a select, and buttons to step through them in order */
+.all-questions {
+  display: flex;
+  gap: 8px;
+}
+
+.all-questions select {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--sheet);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.step {
+  flex: none;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.step:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: var(--sheet);
+}
+
+.step:disabled,
+.all-questions select:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* What a right answer must say (experiments/questions.json), under the answer */
+.check {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.check dt {
+  color: var(--ink-soft);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+
+.check dd {
+  margin: 0 0 10px;
+}
+
+.check dd:last-child {
+  margin-bottom: 0;
+}
+
+.check ul {
+  margin: 0;
+  padding-left: 1.3em;
+}
+
 /* Result */
 .result {
   margin-top: 24px;

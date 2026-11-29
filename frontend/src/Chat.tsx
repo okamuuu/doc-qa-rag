@@ -1,6 +1,7 @@
 import { type FormEvent, type KeyboardEvent, useState } from "react";
 import { splitAnswer } from "./answer";
 import { docs } from "./docs";
+import { questions } from "./questions";
 
 // The chat endpoint of the deployed stack. `make deploy` writes it to frontend/.env.local.
 const chatUrl = import.meta.env.VITE_CHAT_URL as string | undefined;
@@ -113,6 +114,11 @@ export function Chat({ onOpen }: Props) {
   // The answer first, the quoted articles after it.
   const parts = reply && !reply.needsRole ? splitAnswer(reply.answer) : null;
 
+  // The place of the question in the box among the 48 questions of the evaluation, or -1.
+  const at = questions.findIndex((q) => q.question === message);
+  // What a right answer to the asked question must say, when it is one of the 48.
+  const check = questions.find((q) => q.question === asked);
+
   return (
     <aside className="chat" aria-label="AI 問い合わせ">
       <h2 className="chat-title">AI 問い合わせ</h2>
@@ -144,6 +150,40 @@ export function Chat({ onOpen }: Props) {
             </div>
           </div>
         ))}
+        <div className="sample-group">
+          <p className="sample-label">評価の質問（{questions.length} 問）</p>
+          <div className="all-questions">
+            <select
+              value={at < 0 ? "" : at}
+              onChange={(e) => e.target.value !== "" && pick(questions[Number(e.target.value)].question)}
+              disabled={loading}
+              aria-label="評価の質問"
+            >
+              <option value="">質問を選ぶ</option>
+              {questions.map((q, i) => (
+                <option key={q.id} value={i}>
+                  {i + 1}. {q.question}
+                </option>
+              ))}
+            </select>
+            <button
+              className="step"
+              type="button"
+              onClick={() => pick(questions[at - 1].question)}
+              disabled={loading || at < 1}
+            >
+              前へ
+            </button>
+            <button
+              className="step"
+              type="button"
+              onClick={() => pick(questions[at + 1].question)}
+              disabled={loading || at >= questions.length - 1}
+            >
+              次へ
+            </button>
+          </div>
+        </div>
       </form>
 
       {loading && (
@@ -208,6 +248,46 @@ export function Chat({ onOpen }: Props) {
               </ul>
             )}
           </div>
+        </section>
+      )}
+
+      {reply && check && (
+        <section className="result">
+          <p className="label">正解（questions.json）</p>
+          <dl className="check">
+            <dt>種類</dt>
+            <dd>{check.category}</dd>
+            <dt>対象の身分</dt>
+            <dd>{check.role}</dd>
+            <dt>必須の要点</dt>
+            <dd>
+              <ul>
+                {check.expected.map((e) => (
+                  <li key={e}>{e}</li>
+                ))}
+              </ul>
+            </dd>
+            <dt>根拠の条</dt>
+            <dd>{check.source ?? "なし（規程に答えがない質問）"}</dd>
+            {check.support && (
+              <>
+                <dt>補足の要点</dt>
+                <dd>
+                  <ul>
+                    {check.support.expected.map((e) => (
+                      <li key={e}>{e}</li>
+                    ))}
+                  </ul>
+                </dd>
+                {check.support.source && (
+                  <>
+                    <dt>補足の条</dt>
+                    <dd>{check.support.source}</dd>
+                  </>
+                )}
+              </>
+            )}
+          </dl>
         </section>
       )}
     </aside>
