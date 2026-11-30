@@ -22,4 +22,4 @@ cdk-outputs.json
 
 # Working notes, kept local
 experiments/README.md
-backend/cmd/chat/scratch_test.go
+backend/cmd/chat/scratch*_test.go
